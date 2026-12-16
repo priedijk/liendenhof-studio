@@ -102,7 +102,7 @@ export async function setupStudio(ctx) {
     for (const o of m.meshes) { o.visible = !hideOriginal; if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }
     m.node.scale.setScalar(1); m.k = 1; m.dyed = false;
     if (m.shadow) { m.node.remove(m.shadow); m.shadow = null; }
-    m.gone = false; m.top = false; m.host = null;
+    m.gone = false; m.top = false; m.host = null; if (!hideOriginal) m.top = !!m.was?.top;
     if (!hideOriginal) {
       Object.assign(m, { parts: m.was.parts, box: m.was.box, h: m.was.h, mats: m.was.mats, lampAt: null });
       ctx.contactShadow(m); fitPerches(m);
@@ -235,7 +235,7 @@ export async function setupStudio(ctx) {
       inner.position.set(0, 0, 0); inner.rotation.set(0, 0, 0); m.node = box;
     }
     m.meshes = []; m.node.traverse((o) => { if (o.isMesh && o !== m.shadow) m.meshes.push(o); });
-    m.was = { parts: m.parts, box: m.box, h: m.h, mats: m.mats };
+    m.was = { parts: m.parts, box: m.box, h: m.h, mats: m.mats, top: m.top };
   }
   for (const p of perches) if (p.local) p.local0 = [...p.local];
   async function loadPieces(layout, fit) {   // show the pieces of `state`; fit: a ready-made style may move a piece a little

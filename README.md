@@ -18,9 +18,13 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | Piece | Why |
 | --- | --- |
 | Dark blue leather sofa (your own) | The one strong colour. The sage wall behind it makes it stand out |
-| Round oak table, 120 cm, with a ribbed foot | No table legs between the chairs. It stands below the bamboo lamp |
-| Bamboo lamp (your own) | The warmest material in the room, above the place where you sit together |
-| Low oak cabinet and sideboard with ribbed doors | Closed storage. The open part in the middle is for books |
+| Round oak table, 120 cm, at the green wall | The route from the kitchen and the hall to the window stays free. The ribbed foot has no legs between the chairs |
+| Bamboo lamp (your own) on a ceiling hook | It hangs above the table. The cord runs from the hook to the existing ceiling point |
+| Sliding door in light oak with ribbed glass | Daylight comes through, the desk does not show. It repeats the ribbed oak of the cabinets |
+| Wardrobes in grey-beige (IKEA PAX colour) | Close to the linen curtains and the kitchen, so a large cabinet stays quiet |
+| Desk of 200 cm, two screens on one arm | As wide as the shelves above it. The PC stands on the right, above the drawer unit |
+| Palm, money tree, calathea and pilea | Green in each corner. These are usually listed as safe for cats; check the [ASPCA list](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/cat) before you buy |
+| Low oak cabinet, and a sideboard in the hall, with ribbed doors | Closed storage. The sideboard is the place for keys and post |
 | Small coffee table in sand | It repeats the colour of the kitchen on the other side of the room |
 | Light armchair at the window | A third seat, light enough to keep the window open |
 | Terracotta and cognac in small things | Warm against the blue and the green |

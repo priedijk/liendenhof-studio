@@ -72,7 +72,7 @@ const tex = (k) => made[k] ||= TEX[k][1]();
 export const std = (o) => new THREE.MeshStandardMaterial({ envMapIntensity: 0.62, ...o });
 const cloth = (hex, k, o = {}) => std({ color: hex, roughness: 0.95, map: tex(k), bumpMap: tex(k), bumpScale: 0.6, userData: { size: TEX[k][0] }, ...o });
 export const fabric = (hex) => cloth(hex, 'weave');
-export const leather = (hex) => std({ color: hex, roughness: 0.42, envMapIntensity: 0.8, bumpMap: tex('leather'), bumpScale: 0.22, userData: { size: TEX.leather[0] } });
+export const leather = (hex) => std({ color: hex, roughness: 0.82, envMapIntensity: 0.34, bumpMap: tex('leather'), bumpScale: 0.3, userData: { size: TEX.leather[0] } });
 export const wood = (hex, boards = false) => { const k = boards ? 'boards' : 'wood'; return std({ color: hex, roughness: 0.6, map: tex(k), userData: { size: TEX[k][0] } }); };
 const metal = (hex = '#26262a') => std({ color: hex, roughness: 0.42, metalness: 0.55 });
 export const plain = (hex, roughness = 0.8) => std({ color: hex, roughness });
@@ -185,7 +185,7 @@ export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z
       }
     }
     for (const o of list) {
-      if (o.material.userData.glow) continue;
+      if (o.material.userData.glow || o.material.userData.leafy) continue;
       const p = o.geometry.attributes.position, nn = o.geometry.attributes.normal, old = o.geometry.attributes.color, col = new Float32Array(p.count * 3), seen = new Map(), tint = o.material.map && !o.material.userData.even ? 0.97 + 0.06 * rnd() : 1; N.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < p.count; i++) {
         a.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(nn, i).applyMatrix3(N).normalize();
@@ -521,12 +521,12 @@ export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven b
   ring([[0.178, 0], [0.187, 0.015], [0.191, 0.06], [0.19, 0.15]]); ring([[0.186, 0.108], [0.222, 0.112], [0.243, 0.13], [0.25, 0.19], [0.25, 0.29], [0.246, 0.36], [0.23, 0.39], [0.184, 0.397]]); ring([[0.19, 0.36], [0.189, 0.46], [0.184, 0.52], [0.168, 0.54]]);
   const rim = wood('#c9a064'); for (const [r, h] of [[0.18, 0.002], [0.168, 0.54], [0.228, 0.112], [0.23, 0.39]]) { const t = b.mesh(new THREE.TorusGeometry(r, 0.004, 6, 60), rim, 0, 0, z + h); t.rotation.x = Math.PI / 2; }
   for (let i = 0; i < 3; i++) { const a = i * 2.094; b.rod([0, 0, z + 0.5], [Math.cos(a) * 0.168, Math.sin(a) * 0.168, z + 0.538], 0.002, k); }
-  b.rod([0, 0, z + 0.36], [0, 0, 2.56], 0.0035, k); b.cyl(0, 0, z + 0.3, z + 0.38, 0.021, k, { solid: false }); b.mesh(new THREE.SphereGeometry(0.047, 20, 14), glow('#fff1d8', 0.9, 4), 0, 0, z + 0.26); b.lathe([[0.02, 2.5], [0.045, 2.515], [0.058, 2.55], [0.06, 2.6]], k, 0, 0, { solid: false, crease: 1 });
+  b.rod([0, 0, z + 0.36], [0, 0, 2.56], 0.0035, k); b.cyl(0, 0, z + 0.3, z + 0.38, 0.021, k, { solid: false }); b.mesh(new THREE.SphereGeometry(0.047, 20, 14), glow('#fff1d8', 0.9, 4), 0, 0, z + 0.26); b.lathe([[0.02, 2.5], [0.045, 2.515], [0.058, 2.55], [0.06, 2.6]], k, 0, 0, { solid: false, crease: 1 }).name = 'cup'; b.lamp = [0, 0, z + 0.26];   // index.html keeps the cup on the ceiling point
   b.size = [-0.25, -0.25, 0.25, 0.25];
 }
 
 // ---------- the desk with a drawer unit
-export function deskAlex(b, hex, { w = 1.4, d = 0.6 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
+export function deskAlex(b, hex, { w = 2.0, d = 0.6 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
   const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = -0.29, Y1 = 0.29, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
   b.box(-w / 2, y0, 0.7, w / 2, d / 2, h, wood(hex, true), { r: 0.006 });
   b.box(X0, Y0 + 0.004, 0.02, X0 + 0.014, Y1, 0.7, white, { solid: false }); b.box(X1 - 0.014, Y0 + 0.004, 0.02, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.687, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.015, X1, Y1, 0.03, white, { solid: false }); b.box(X0 + 0.014, Y0 + 0.03, 0.03, X1 - 0.014, Y1, 0.687, dark, { solid: false }); b.solid(X0, Y0, 0, X1, Y1, 0.7);
@@ -537,23 +537,66 @@ export function deskAlex(b, hex, { w = 1.4, d = 0.6 } = {}) {   // a white drawe
   }
   for (const x of [X0 + 0.03, X1 - 0.03]) for (const y of [Y0 + 0.05, Y1 - 0.05]) b.cyl(x, y, 0, 0.018, 0.013, dark, { solid: false });
   for (const y of [y0 + 0.07, d / 2 - 0.07]) { b.cyl(-w / 2 + 0.08, y, 0.012, 0.7, 0.02, white); b.cyl(-w / 2 + 0.08, y, 0, 0.014, 0.022, dark, { solid: false }); b.cyl(-w / 2 + 0.08, y, 0.69, 0.7, 0.045, white, { solid: false }); }
-  // a wide screen, a keyboard and a mouse on a felt mat
-  const k = plain('#1a1a1d', 0.55), x = -0.12; b.box(x - 0.39, 0.15, h + 0.12, x + 0.39, 0.175, h + 0.47, k, { r: 0.006, solid: false }); b.box(x - 0.384, 0.147, h + 0.128, x + 0.384, 0.151, h + 0.464, std({ color: '#0b0e12', roughness: 0.22, envMapIntensity: 0.6 }), { r: 0.001, solid: false });
-  b.bar([[x, 0.185, h + 0.3], [x, 0.215, h + 0.16], [x, 0.2, h + 0.01]], 0.014, k); b.lathe([[0, h], [0.1, h], [0.1, h + 0.006], [0, h + 0.009]], k, x, 0.19, { solid: false }); b.box(x - 0.4, -0.25, h, x + 0.42, 0.06, h + 0.003, cloth('#7f7f7c', 'weave'), { r: 0.001, solid: false });
-  b.box(x - 0.2, -0.15, h + 0.004, x + 0.16, -0.02, h + 0.02, k, { r: 0.005, solid: false }); for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) b.box(x - 0.194 + c * 0.025, -0.145 + r * 0.0245, h + 0.02, x - 0.173 + c * 0.025, -0.125 + r * 0.0245, h + 0.026, plain('#2c2c31', 0.7), { solid: false, fine: false });
-  const mouse = b.mesh(new THREE.SphereGeometry(0.034, 18, 12), k, x + 0.27, -0.09, h + 0.006); mouse.scale.set(0.9, 0.95, 1.65);
+  // a 34-inch and a 25-inch screen on one arm with two branches, and a keyboard and a mouse on a felt mat
+  const k = plain('#1a1a1d', 0.55), arm = metal('#1f1f22'), px = -0.3, py = y0 + d - 0.05, zc = h + 0.385;
+  screen(b, 0, py - 0.085, zc, 0.81, 0.35, 1.5, 0, [0.3, 1]); screen(b, -0.685, py - 0.265, zc, 0.56, 0.325, 0, 0.44, [0, 0.4]);
+  b.box(px - 0.05, py - 0.05, h, px + 0.05, py + 0.045, h + 0.012, arm, { solid: false }); b.cyl(px, py, h, h + 0.44, 0.0175, arm, { solid: false });
+  for (const [z, e, c] of [[zc + 0.005, [-0.13, py + 0.012], [0, py - 0.055]], [zc - 0.045, [-0.5, py - 0.02], [-0.672, py - 0.225]]]) {
+    b.cyl(px, py, z - 0.02, z + 0.02, 0.027, arm, { solid: false }); b.cyl(e[0], e[1], z - 0.022, z + 0.022, 0.021, arm, { solid: false }); b.bar([[px, py, z], [...e, z]], 0.0145, arm, { flat: 1.25 }); b.bar([[...e, z], [...c, zc]], 0.013, arm, { flat: 1.25 });
+  }
+  b.box(-0.45, y0 + 0.03, h, 0.45, y0 + 0.36, h + 0.003, cloth('#7f7f7c', 'weave'), { r: 0.001, solid: false });
+  const Y = y0 + 0.13; b.box(-0.2, Y, h + 0.004, 0.16, Y + 0.13, h + 0.02, k, { r: 0.005, solid: false }); for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) b.box(-0.194 + c * 0.025, Y + 0.005 + r * 0.0245, h + 0.02, -0.173 + c * 0.025, Y + 0.025 + r * 0.0245, h + 0.026, plain('#2c2c31', 0.7), { solid: false, fine: false });
+  const mouse = b.mesh(new THREE.SphereGeometry(0.034, 18, 12), k, 0.28, Y + 0.06, h + 0.006); mouse.scale.set(0.9, 0.95, 1.65);
+}
+let dusk = null;
+function screen(b, x, y, z, w, h, R, turn, [u0, u1]) {   // R = the radius of a curved screen; the two screens share one wide picture
+  const bend = (g) => { const p = g.attributes.position; if (R) for (let i = 0; i < p.count; i++) { const a = p.getX(i) / R; p.setXYZ(i, Math.sin(a) * (R - p.getZ(i)), p.getY(i), R - Math.cos(a) * (R - p.getZ(i))); } g.computeVertexNormals(); return g; };
+  dusk ||= canvasTexture(2048, 620, (g, W, H) => {   // hills at dusk, in the colours of the room
+    const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#31506a'); q.addColorStop(0.45, '#b98d7d'); q.addColorStop(0.66, '#f0c493'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.fillStyle = '#ffe9c4'; g.beginPath(); g.arc(W * 0.71, H * 0.5, H * 0.085, 0, 7); g.fill();
+    ['#a98578', '#7b7b6c', '#55695a', '#334c43', '#1b2e2b'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let X = 0; X <= W; X += 6) { const t = (X / W) * 11; g.lineTo(X, H * (0.54 + i * 0.095) - H * (0.075 - i * 0.008) * (Math.sin(t * (0.8 + i * 0.35) + i * 2.1) + 0.5 * Math.sin(t * (2.1 + i * 0.5) + i))); } g.lineTo(W, H); g.fill(); }); });
+  const body = b.mesh(bend(new THREE.BoxGeometry(w, h, 0.022, 24, 1, 1)), plain('#18181a', 0.5), x, y, z), pic = new THREE.PlaneGeometry(w - 0.012, h - 0.02, 24, 1), uv = pic.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, mix(u0, u1, uv.getX(i))); pic.translate(0, 0.004, 0.0122);
+  const m = std({ color: '#08080a', roughness: 0.3, envMapIntensity: 0.35, emissive: '#ffffff', emissiveMap: dusk, emissiveIntensity: 0.8, userData: { glow: [0.8, 0.6] } }), face = b.mesh(bend(pic), m, x, y, z); body.rotation.y = face.rotation.y = turn;
+}
+export function pcTower(b, hex) {   // a Lian Li Lancool 216: 23.5 cm wide, 48 cm deep, 49 cm high. Glass on the left side, two 16 cm fans behind a mesh front
+  b.top = true; const w = 0.235, d = 0.481, h = 0.492, X = w / 2, Y = d / 2, m = std({ color: hex, roughness: 0.55, metalness: 0.2 }), dark = plain('#101013', 0.8), P = { emissive: '#b795ff' }, light = glow('#4a3d80', 2.2, 2.2, P), o = { solid: false, r: 0.003 };
+  b.solid(-X, -Y, 0, X, Y, h); for (const x of [-X + 0.03, X - 0.03]) for (const y of [-Y + 0.05, Y - 0.05]) b.cyl(x, y, 0, 0.014, 0.014, dark, { solid: false });
+  b.box(X - 0.008, -Y, 0.013, X, Y, h, m, o); b.box(-X, -Y, h - 0.012, X - 0.008, Y, h, m, o); b.box(-X, -Y, 0.013, X - 0.008, Y, 0.028, m, o); b.box(-X, Y - 0.01, 0.028, X - 0.008, Y, h - 0.012, m, o); b.box(-X + 0.004, -Y + 0.05, 0.028, X - 0.01, Y - 0.012, 0.125, m, o);
+  for (const [a, c] of [[-X, -X + 0.014], [X - 0.022, X - 0.008]]) b.box(a, -Y, 0.028, c, -Y + 0.02, h - 0.012, m, o); b.box(-X + 0.014, -Y, h - 0.034, X - 0.022, -Y + 0.02, h - 0.012, m, o); b.box(-X + 0.014, -Y, 0.028, X - 0.022, -Y + 0.02, 0.06, m, o); b.box(-X, -Y + 0.02, 0.028, -X + 0.006, -Y + 0.055, h - 0.012, m, o);
+  for (let i = 0; i < 7; i++) b.box(-X + 0.02, -Y + 0.07 + i * 0.05, h - 0.001, X - 0.02, -Y + 0.1 + i * 0.05, h + 0.0005, dark, { ...o, r: 0.0005 });
+  const fan = (x, y, z, r, across) => {   // across = its axis runs front to back
+    const t = b.mesh(new THREE.TorusGeometry(r * 0.94, 0.0042, 8, 48), light, x, y, z), hub = b.mesh(new THREE.CylinderGeometry(r * 0.26, r * 0.26, 0.014, 24), dark, x, y, z); if (across) hub.rotation.x = Math.PI / 2; else { t.rotation.y = Math.PI / 2; hub.rotation.z = Math.PI / 2; }
+    for (let i = 0; i < 7; i++) { const g = new THREE.PlaneGeometry(r * 0.62, r * 0.42); g.translate(r * 0.56, 0, 0); g.rotateX(0.6); g.rotateZ((i * tau) / 7); if (!across) g.rotateY(Math.PI / 2); b.mesh(g, std({ color: '#2c2a36', roughness: 0.5, side: THREE.DoubleSide, emissive: '#9a78ea', emissiveIntensity: 0.4 }), x, y, z); }
+  };
+  fan(-0.004, -Y + 0.032, 0.152, 0.08, true); fan(-0.004, -Y + 0.032, 0.345, 0.08, true); fan(0.0, Y - 0.028, 0.39, 0.066, true);
+  b.mesh(new THREE.PlaneGeometry(w - 0.036, h - 0.1), std({ color: '#0c0c0e', roughness: 0.7, transparent: true, opacity: 0.62, depthWrite: false }), -0.004, -Y + 0.004, 0.258).renderOrder = 2;
+  b.box(0.086, -0.12, 0.14, 0.094, 0.19, 0.45, plain('#1c1d22', 0.6), o); b.box(-0.03, -0.12, 0.2, 0.084, 0.18, 0.247, plain('#26272b', 0.45), o); b.box(-0.033, -0.1, 0.22, -0.03, 0.12, 0.226, light, { ...o, r: 0.001 });   // the mainboard and the graphics card
+  b.lathe([[0, 0], [0.036, 0], [0.036, 0.04], [0, 0.04]], dark, 0, 0, { solid: false }).position.set(0, 0, 0); const cool = b.group.children[b.group.children.length - 1]; cool.rotation.z = Math.PI / 2; cool.position.set(0.085, 0.355, -0.07); const ring = b.mesh(new THREE.TorusGeometry(0.03, 0.003, 8, 36), light, 0.043, 0.07, 0.355); ring.rotation.y = Math.PI / 2;
+  for (let i = 0; i < 4; i++) { b.box(0.048, -0.03 + i * 0.011, 0.29, 0.086, -0.025 + i * 0.011, 0.425, plain('#2a2a30', 0.5), o); b.box(0.045, -0.03 + i * 0.011, 0.29, 0.048, -0.025 + i * 0.011, 0.425, light, { ...o, r: 0.001 }); }
+  const glass = b.mesh(new THREE.PlaneGeometry(d - 0.06, h - 0.042), std({ color: '#15151a', roughness: 0.08, envMapIntensity: 0.9, transparent: true, opacity: 0.3, depthWrite: false }), -X + 0.001, 0.027, 0.253); glass.rotation.y = -Math.PI / 2; glass.renderOrder = 2; b.lamp = null;
+}
+
+// ---------- the sliding door: one leaf. x = its thickness, y = its width from the south end
+export function slidingLeaf(b, { w = 0.759, grip = 'n', hex = '#dfc094' } = {}) {   // light oak with ribbed glass: daylight comes through, the desk behind it does not show
+  const m = wood(hex), x0 = 0, x1 = 0.026, s = 0.052, z0 = 0.012, z1 = 2.1, o = { solid: false, r: 0.004 };
+  for (const y of [0, w - s]) b.box(x0, y, z0, x1, y + s, z1, m, { ...o, along: 'z' }); b.box(x0 + 0.001, s, z1 - s, x1 - 0.001, w - s, z1, m, { ...o, along: 'y' }); b.box(x0 + 0.001, s, z0, x1 - 0.001, w - s, z0 + 0.1, m, { ...o, along: 'y' });
+  b.box(x0 + 0.002, s, 0.78, x1 - 0.002, w - s, 0.805, m, { ...o, along: 'y' });
+  const g = canvasTexture(16, 4, pixels(16, 4, (u) => { const e = Math.abs(u * 2 - 1); return [1, 1, 1, 0.7 + 0.25 * e ** 2]; })), glass = std({ color: '#e9ebe2', map: g, roughness: 0.16, envMapIntensity: 1.1, transparent: true, depthWrite: false, emissive: '#8f8c80', emissiveIntensity: 0.22, side: THREE.DoubleSide });
+  const n = Math.round((w - 2 * s) / 0.0125), S = 6, pos = [], uv = [], idx = []; for (const z of [z0 + 0.1, z1 - s]) for (let i = 0; i <= n * S; i++) { const u = i / S; pos.push(0.013 + 0.003 * Math.cos(u * tau), z, -(s + ((w - 2 * s) * i) / (n * S))); uv.push(u, z); }
+  const W = n * S + 1; for (let i = 0; i < n * S; i++) idx.push(i, i + 1, i + W, i + 1, i + W + 1, i + W); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); b.mesh(geo, glass).renderOrder = 2;
+  const y = grip === 'n' ? w - s / 2 : s / 2, black = plain('#1c1b1a', 0.5); for (const x of [x0 - 0.0008, x1 + 0.0008]) { const c = b.mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.0016, 28), black, x, y, 1.0); c.rotation.z = Math.PI / 2; c.scale.z = 1; c.scale.x = 1; }
 }
 
 // ---------- decoration
 let herd = null;
-export function giraffe(b, hex) {   // carved wood, 70 cm high; it looks to the right
-  b.top = true;
+export function giraffe(b, hex, { h = 0.9 } = {}) {   // carved wood; it looks to the right
+  b.top = true; const k0 = h / 0.7;
   if (!herd) {
     const leg = (x, s, r) => [bone([x, 0.36, s * 0.026], [x + r * 0.006, 0.2, s * 0.03], 0.021, 0.0125, 0), bone([x + r * 0.006, 0.2, s * 0.03], [x, 0.018, s * 0.032], 0.0125, 0.0085, 0), ball([x + 0.004, 0.01, s * 0.032], [0.015, 0.0105, 0.012], 2)];
     const parts = [ball([0.0, 0.375, 0], [0.105, 0.05, 0.043], 0), ball([0.065, 0.39, 0], [0.052, 0.056, 0.042], 0), ball([-0.07, 0.372, 0], [0.047, 0.048, 0.041], 0), ...[1, -1].flatMap((s) => [...leg(0.075, s, 1), ...leg(-0.083, s, -1)]),
       ...chain([[0.085, 0.4, 0, 0.037], [0.115, 0.47, 0, 0.026], [0.138, 0.55, 0, 0.0205], [0.152, 0.625, 0, 0.018]], 0), ball([0.168, 0.645, 0], [0.034, 0.0215, 0.0195], 0), bone([0.175, 0.642, 0], [0.222, 0.62, 0], 0.0165, 0.0115, 1),
       ...[1, -1].flatMap((s) => [bone([0.153, 0.66, s * 0.008], [0.147, 0.692, s * 0.011], 0.0045, 0.0042, 2), ball([0.146, 0.694, s * 0.011], [0.0064, 0.0064, 0.0064], 2), bone([0.145, 0.652, s * 0.015], [0.133, 0.661, s * 0.037], 0.0075, 0.0035, 1)]), ...chain([[-0.108, 0.395, 0, 0.0075], [-0.128, 0.34, 0, 0.0055], [-0.131, 0.27, 0, 0.005], [-0.131, 0.24, 0, 0.009], [-0.131, 0.215, 0, 0.003]], 1)];
-    herd = blend(parts, { k: 0.018, cell: 0.0042 });
+    herd = blend(parts, { k: 0.018, cell: 0.0056 });
   }
   const g = herd.clone(), p = g.attributes.position, col = new Float32Array(p.count * 3), light = new THREE.Color('#ffffff'), dark = new THREE.Color('#6b4a33'), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {   // burnt patches with light lines between them, none on the lower legs and the face
@@ -561,38 +604,129 @@ export function giraffe(b, hex) {   // carved wood, 70 cm high; it looks to the 
     for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let e = -1; e <= 1; e++) { const I = Math.floor(q[0]) + e, J = Math.floor(q[1]) + j, L = Math.floor(q[2]) + k, D = Math.hypot(I + lattice(I, J, L) - q[0], J + lattice(J, L, I + 3) - q[1], L + lattice(L, I, J + 7) - q[2]); if (D < a) { d = a; a = D; } else if (D < d) d = D; }
     const spot = smooth(0.1, 0.2, d - a) * smooth(0.13, 0.24, y) * (1 - smooth(0.165, 0.185, x) * smooth(0.6, 0.62, y)), hoof = y < 0.02 || y > 0.69 || (y < 0.255 && x < -0.12) ? 1 : 0; c.copy(light).lerp(dark, Math.max(spot * 0.85, hoof)); c.toArray(col, i * 3);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); const m = wood(hex); m.roughness = 0.5; b.mesh(dress(g, m.userData.size, 1), m, -0.04); b.solid(-0.16, -0.05, 0, 0.16, 0.05, 0.7);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); const m = wood(hex); m.roughness = 0.5; b.mesh(dress(g, m.userData.size, 1), m, -0.04 * k0).scale.setScalar(k0); b.solid(-0.16 * k0, -0.05 * k0, 0, 0.16 * k0, 0.05 * k0, h);
 }
 export function vases(b, hex) { b.top = true; vase(b, 'tall', hex, -0.07, 0.02, 0); twigs(b, -0.07, 0.02, 0.22, 6, 0.4); vase(b, 'round', '#d9cfbf', 0.09, -0.03, 0, 0.8); b.solid(-0.14, -0.08, 0, 0.16, 0.09, 0.26); }
 export function basket(b, hex) {   // a low basket for blankets and toys
   const m = cloth(hex, 'weave', { side: THREE.DoubleSide, bumpScale: 1.5, userData: { size: [0.5, 0.5] } }); b.lathe([[0, 0.004], [0.17, 0.004], [0.2, 0.03], [0.215, 0.15], [0.2, 0.3]], m, 0, 0, { crease: 1.2 }); const t = b.mesh(new THREE.TorusGeometry(0.2, 0.011, 10, 60), cloth(hex, 'weave'), 0, 0, 0.3); t.rotation.x = Math.PI / 2; cushion(b, 0.01, 0, 0.16, '#8f9a80', 0.4, { w: 0.32, h: 0.3, t: 0.12, lean: -1.2 });
 }
 
-// ---------- plants
-const leafMat = (hex) => std({ color: hex, roughness: 0.62, side: THREE.DoubleSide });
-function leaf(b, at, dir, l, w, mat, droop = 0.35) {   // one leaf from `at` in direction `dir` (plan x, y, z), bent down at the tip
-  const g = new THREE.PlaneGeometry(1, 1, 4, 8), p = g.attributes.position, d = new THREE.Vector3(dir[0], dir[2], -dir[1]).normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, d);
-  for (let i = 0; i < p.count; i++) {
-    const t = p.getY(i) + 0.5, s = p.getX(i) * 2, wide = w * Math.sin(Math.PI * Math.pow(t, 0.72)) * 0.5 + 0.002, v = new THREE.Vector3(at[0], at[2], -at[1]);
-    v.addScaledVector(d, t * l).addScaledVector(side, s * wide).addScaledVector(up, Math.abs(s) * wide * 0.35); v.y -= droop * t * t * l; p.setXYZ(i, v.x, v.y, v.z);
+// ---------- plants. All leaves of a plant are one mesh; each point has its own colour: a light midrib, dark between the leaves
+const leafMat = () => std({ color: '#ffffff', roughness: 0.56, envMapIntensity: 0.5, side: THREE.DoubleSide, vertexColors: true, userData: { leafy: true } });
+const V = (x, y, z) => new THREE.Vector3(x, z, -y), UP = new THREE.Vector3(0, 1, 0);
+const OVAL = (t) => Math.sin(Math.PI * t ** 0.8) ** 0.8, LANCE = (t) => Math.min(1, t * 7) * (1 - t) ** 0.55, SPOON = (t) => Math.sin(Math.PI * t ** 1.35) ** 0.75;
+class Leaves {
+  constructor() { this.pos = []; this.col = []; this.idx = []; }
+  // at, dir: plan. shape(t) = the width from stalk to tip; fold = the V of the two halves; back = lobes behind the stalk; paint(t, s) = brightness or a colour
+  add(at, dir, { l, w, shape = OVAL, hex, fold = 0.25, droop = 0.3, n = 8, m = 2, roll = 0, back = 0, wave = 0, rib = 0.16, dark = 1, paint = null, twist = 0, gap = null }) {
+    const d = V(...dir).normalize(), a = Math.abs(d.y) > 0.97 ? new THREE.Vector3(Math.cos(roll), 0, Math.sin(roll)) : UP, side = new THREE.Vector3().crossVectors(d, a).normalize(), up = new THREE.Vector3().crossVectors(side, d).normalize();
+    if (roll && a === UP) { side.applyAxisAngle(d, roll); up.applyAxisAngle(d, roll); }
+    const o = V(...at), base = this.pos.length / 3, c = new THREE.Color(hex).offsetHSL((rnd() - 0.5) * 0.018, 0, (rnd() - 0.5) * 0.03), q = new THREE.Color(), v = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), ph = rnd() * 6;
+    for (let i = 0; i <= n; i++) for (let j = -m; j <= m; j++) {
+      const t = i / n, s = j / m, e = Math.abs(s), W = (w / 2) * Math.max(0.02, shape(t)) * (gap ? gap(t, e) : 1), r = twist * t;
+      S.copy(side).multiplyScalar(Math.cos(r)).addScaledVector(up, Math.sin(r)); U.copy(up).multiplyScalar(Math.cos(r)).addScaledVector(side, -Math.sin(r));
+      v.copy(o).addScaledVector(d, l * (t - back * e ** 1.4 * (1 - t) ** 2)).addScaledVector(S, s * W).addScaledVector(U, e * W * fold + wave * Math.sin(t * 9 + ph + s) * e * w); v.y -= droop * l * t * t + droop * 0.25 * e * e * W;
+      this.pos.push(v.x, v.y, v.z);
+      const k = paint ? paint(t, s, e) : 1; if (typeof k === 'number') q.copy(c).multiplyScalar(k); else q.copy(k);
+      q.multiplyScalar(dark * (0.82 + 0.2 * t) * (1 + (e < 0.01 ? rib : 0)) * (0.95 + 0.07 * e)); this.col.push(q.r, q.g, q.b);
+    }
+    const R = 2 * m + 1; for (let i = 0; i < n; i++) for (let j = 0; j < 2 * m; j++) { const p = base + i * R + j; this.idx.push(p, p + 1, p + R, p + 1, p + R + 1, p + R); }
   }
-  g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); b.group.add(m); return m;
+  done(b) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setIndex(this.idx); g.computeVertexNormals();
+    return b.mesh(g, leafMat());
+  }
 }
-function pot(b, hex, r, h) {
-  b.lathe([[0, 0], [r * 0.72, 0], [r * 0.8, 0.012], [r * 0.97, h * 0.6], [r, h - 0.012], [r - 0.006, h], [r - 0.016, h - 0.004], [r - 0.02, h - 0.05]], ceramic(hex), 0, 0, { crease: 1 }); b.cyl(0, 0, h - 0.035, h - 0.025, r * 0.93, plain('#4a3a2c', 1), { solid: false }); return h - 0.03;
+const curveOf = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), planOf = (v) => [v.x, -v.z, v.y];
+function pot(b, hex, r, h, kind = 'ceramic', z0 = 0) {   // returns the height of the soil
+  const soil = cloth('#4b3a2c', 'pile', { roughness: 1, bumpScale: 2 });
+  if (kind === 'basket') {
+    const m = cloth(hex, 'weave', { bumpScale: 2.2, userData: { size: [0.42, 0.42] } }); b.lathe([[0, z0], [r * 0.78, z0], [r * 0.9, z0 + h * 0.12], [r * 1.02, z0 + h * 0.5], [r * 0.97, z0 + h * 0.85], [r * 0.95, z0 + h], [r * 0.9, z0 + h], [r * 0.88, z0 + h * 0.8]], m, 0, 0, { crease: 1.1 });
+    for (const [k, q] of [[0.955, 1], [0.99, 0.82], [1.015, 0.6]]) { const t = b.mesh(new THREE.TorusGeometry(r * k, q === 1 ? 0.011 : 0.006, 10, 64), cloth(shift(hex, q === 1 ? -0.05 : -0.1), 'weave'), 0, 0, z0 + h * q); t.rotation.x = Math.PI / 2; }
+    for (const s of [-1, 1]) b.bar([[s * r * 0.95, -0.05, z0 + h * 0.98], [s * r * 1.04, -0.035, z0 + h + 0.045], [s * r * 1.06, 0, z0 + h + 0.06], [s * r * 1.04, 0.035, z0 + h + 0.045], [s * r * 0.95, 0.05, z0 + h * 0.98]], 0.007, cloth(shift(hex, -0.05), 'weave'));
+  } else b.lathe([[0, z0], [r * 0.74, z0], [r * 0.79, z0 + 0.006], [r * 0.93, z0 + h * 0.5], [r, z0 + h - 0.014], [r, z0 + h - 0.004], [r - 0.005, z0 + h], [r - 0.014, z0 + h - 0.002], [r - 0.018, z0 + h - 0.05]], ceramic(hex), 0, 0, { crease: 0.9 });
+  const s = z0 + h - Math.min(0.045, h * 0.2); b.lathe([[r * 0.93, s - 0.008], [r * 0.8, s], [r * 0.4, s + 0.008], [0, s + 0.011]], soil, 0, 0, { solid: false, crease: 1 }); return s;
 }
-export function olive(b, hex) {   // a small olive tree
-  const z = pot(b, hex, 0.19, 0.34), bark = wood('#8b7a63'), g1 = leafMat('#7c8a63'), g2 = leafMat('#94a07c'); b.bar([[0, 0, z], [0.03, -0.01, 0.6], [0.02, 0.01, 0.95]], (t) => 0.019 - 0.006 * t, bark);
+const ONE = { top: true };   // a small plant stands on a cabinet or a worktop
+export function kentia(b, hex) {   // a palm: long fronds that hang over. The back (+y) is flatter, for a corner
+  const z = pot(b, hex, 0.2, 0.34, 'basket'), L = new Leaves(), stalk = plain('#6f8a4c', 0.6);
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.39996 + 0.5, back = Math.max(0, Math.sin(a)), R = (0.2 + 0.2 * (i / 10)) * (1 - 0.55 * back), H = 1.42 - 0.06 * i - 0.14 * rnd(), c = Math.cos(a), s = Math.sin(a), r0 = 0.035;
+    const p = [0, 0.25, 0.5, 0.72, 0.88, 1].map((u) => [c * (r0 + R * 0.16 * u + R * u ** 3.1), s * (r0 + R * 0.16 * u + R * u ** 3.1), z - 0.02 + H * (u < 0.72 ? u * 1.12 : 0.806 + 0.194 * Math.sin(((u - 0.72) / 0.28) * 1.9))]), k = curveOf(p);
+    b.bar(p, (t) => 0.0085 - 0.0065 * t, stalk, { seg: 22, round: 7 });
+    const n = 19; for (let j = 0; j < n; j++) for (const q of [-1, 1]) {
+      const t = 0.4 + (0.6 * (j + (q > 0 ? 0.5 : 0))) / n, o = k.getPointAt(t), g = k.getTangentAt(t), f = (t - 0.4) / 0.6, sd = new THREE.Vector3().crossVectors(g, UP).normalize(), dir = g.clone().multiplyScalar(0.5 + f * 0.9).addScaledVector(sd, q * (1 - f * 0.45)); dir.y += 0.1;
+      const l = (0.18 + 0.2 * Math.sin(Math.PI * Math.min(1, f * 0.85 + 0.18))) * (q * sd.z < 0 ? 1 - 0.35 * back : 1);
+      L.add(planOf(o), planOf(dir), { l, w: 0.034, shape: LANCE, hex: i % 4 === 3 ? '#6b8f4b' : '#4f7a3f', fold: 0.5, droop: 0.5 + 0.2 * rnd(), n: 6, m: 1, dark: 0.72 + 0.4 * (p[5][2] * t) / 1.8, rib: 0.2 });
+    }
+  }
+  L.done(b);
+}
+export function pachira(b, hex) {   // a money tree: a braided trunk, and hands of five to seven leaves
+  const feet = wood('#c9a679'); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; b.bar([[Math.cos(a) * 0.162, Math.sin(a) * 0.162, 0.215], [Math.cos(a) * 0.175, Math.sin(a) * 0.175, 0]], 0.0115, feet); } for (const s of [0.785, 2.356]) b.rod([Math.cos(s) * 0.166, Math.sin(s) * 0.166, 0.12], [-Math.cos(s) * 0.166, -Math.sin(s) * 0.166, 0.12], 0.011, feet);
+  const z = pot(b, hex, 0.165, 0.28, 'ceramic', 0.131), L = new Leaves(), bark = wood('#a08a68'), green = plain('#75904f', 0.6), top = z + 0.46;
+  for (let i = 0; i < 3; i++) b.bar(Array.from({ length: 13 }, (_, k) => { const t = k / 12, a = t * 8.6 + i * 2.094, r = 0.027 - 0.01 * t; return [Math.cos(a) * r, Math.sin(a) * r, z - 0.02 + t * 0.48]; }), (t) => 0.0235 - 0.0085 * t, bark, { seg: 60, round: 10 });
+  for (let i = 0; i < 24; i++) {
+    const f = i / 23, a = i * 2.39996, out = 0.08 + 0.27 * Math.sqrt(1 - f * 0.85) * (0.75 + 0.25 * rnd()), h = top + 0.02 + 0.3 * f + 0.06 * rnd(), s = [Math.cos(a) * 0.012, Math.sin(a) * 0.012, top - 0.04 + f * 0.12], e = [Math.cos(a) * out, Math.sin(a) * out, h];
+    b.bar([s, [e[0] * 0.45, e[1] * 0.45, mix(s[2], h, 0.68)], e], (t) => 0.0036 - 0.0014 * t, green, { seg: 7, round: 5 });
+    const n = 5 + (i % 3 === 0 ? 2 : i % 2), big = 0.115 + 0.05 * (1 - f) + 0.02 * rnd();
+    for (let k = 0; k < n; k++) { const g = (k - (n - 1) / 2) * (4.6 / n), l = big * (1 - 0.09 * Math.abs(k - (n - 1) / 2)), x = Math.cos(a + g), y = Math.sin(a + g); L.add(e, [x, y, 0.12 + 0.12 * rnd() - 0.2 * (1 - f)], { l, w: l * 0.42, shape: SPOON, hex: f > 0.75 ? '#84a64e' : '#55823f', fold: 0.22, droop: 0.42, n: 8, m: 2, wave: 0.02, dark: 0.7 + 0.35 * f + 0.15 * (out / 0.35) }); }
+  }
+  L.done(b);
+}
+export function olive(b, hex) {   // a small olive tree, with grey-green leaves
+  const z = pot(b, hex, 0.19, 0.33), bark = wood('#93846c'), L = new Leaves(), tip = [0.015, 0.01, 1.0];
+  b.bar([[0, 0, z - 0.02], [0.028, -0.012, 0.5], [-0.012, 0.012, 0.75], tip], (t) => 0.0215 - 0.008 * t + 0.0025 * Math.sin(t * 19), bark, { seg: 40 });
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.39996, f = (i + 0.5) / 17, R = 0.31 * Math.sqrt(1 - (1.15 * f - 0.25) ** 2) * (0.8 + 0.2 * rnd()), s = [0.005, 0.005, 0.78 + 0.22 * f], e = [Math.cos(a) * R, Math.sin(a) * R, 0.96 + 0.58 * f], p = [s, [e[0] * 0.5 + 0.02 * rnd(), e[1] * 0.5, mix(s[2], e[2], 0.6)], e], k = curveOf(p); b.bar(p, (t) => 0.0062 - 0.0045 * t, bark, { seg: 8, round: 6 });
+    for (let j = 0; j < 8; j++) {   // twigs with pairs of narrow leaves
+      const t = 0.3 + 0.1 * j, o = planOf(k.getPointAt(Math.min(1, t))), c = a + (j % 2 ? 1 : -1) * (0.5 + 0.5 * rnd()) * (j === 7 ? 0.1 : 1), w = [o[0] + Math.cos(c) * 0.11, o[1] + Math.sin(c) * 0.11, o[2] + 0.07 * rnd() + 0.015]; b.rod(o, w, 0.0016, bark);
+      for (let q = 0; q < 8; q++) for (const h of [-1, 1]) { const u = (q + 0.6) / 8, g = c + h * 1.0; L.add([0, 1, 2].map((v) => mix(o[v], w[v], u)), [Math.cos(g), Math.sin(g), 0.35 * rnd() + 0.05], { l: 0.058 + 0.022 * rnd(), w: 0.0165, shape: LANCE, hex: rnd() > 0.3 ? '#7d8f62' : '#a9b494', fold: 0.3, droop: 0.12, n: 3, m: 1, dark: 0.62 + 0.45 * Math.min(1, Math.hypot(o[0], o[1]) / 0.26), roll: (rnd() - 0.5) * 0.8, rib: 0.06 }); }
+    }
+  }
+  L.done(b);
+}
+export function snake(b, hex) {   // upright leaves with grey bands and a yellow edge
+  const z = pot(b, hex, 0.145, 0.25), L = new Leaves(), edge = new THREE.Color('#b9b566'), A = new THREE.Color('#39583a'), B = new THREE.Color('#86a07c'), c = new THREE.Color();
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.39996, r = 0.018 + 0.07 * Math.sqrt(i / 17), l = 0.68 - 0.36 * (i / 17) * (0.6 + 0.4 * rnd()), p = rnd() * 9;
+    L.add([Math.cos(a) * r, Math.sin(a) * r, z - 0.02], [Math.cos(a) * (0.05 + r * 1.6), Math.sin(a) * (0.05 + r * 1.6), 1], { l, w: 0.062, shape: (t) => 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (1 - smooth(0.6, 1, t)) - 0.62 * smooth(0.6, 1, t) + 0.45 * (smooth(0.6, 1, t) - smooth(0.82, 1, t)), hex: '#ffffff', fold: 0.5, droop: 0, n: 30, m: 2, roll: a, twist: (rnd() - 0.5) * 1.1, rib: 0, dark: 0.95,
+      paint: (t, s, e) => (e > 0.9 ? edge : c.copy(A).lerp(B, smooth(0.35, 0.8, 0.5 + 0.5 * Math.sin(t * l * 95 + p + Math.sin(t * 40 + s * 3) * 1.1)) * 0.75)) });
+  }
+  L.done(b);
+}
+export function monstera(b, hex) {   // broad leaves with deep cuts between the veins
+  const z = pot(b, hex, 0.19, 0.31), L = new Leaves(), stem = plain('#64834a', 0.6);
   for (let i = 0; i < 15; i++) {
-    const a = i * 2.4, u = 0.5 + rnd() * 0.5, e = [Math.cos(a) * 0.3 * u, Math.sin(a) * 0.3 * u, 1.05 + rnd() * 0.5], s = [0.02, 0.01, 0.8 + rnd() * 0.15]; b.rod(s, e, 0.005, bark);
-    for (let k = 0; k < 16; k++) { const t = 0.35 + 0.65 * (k / 15), c = rnd() * 6.28; leaf(b, s.map((v, q) => v + (e[q] - v) * t), [Math.cos(c), Math.sin(c), rnd() * 1.2 - 0.2], 0.06 + rnd() * 0.03, 0.017, k % 2 ? g1 : g2, 0.2); }
+    const f = i / 14, a = i * 2.39996 + 0.3, R = 0.13 + 0.2 * f + 0.03 * rnd(), h = z + 0.78 - 0.42 * f + 0.1 * rnd(), e = [Math.cos(a) * R, Math.sin(a) * R, h]; b.bar([[Math.cos(a) * 0.02, Math.sin(a) * 0.02, z - 0.02], [e[0] * 0.4, e[1] * 0.4, mix(z, h, 0.62)], e], (t) => 0.0062 - 0.0025 * t, stem, { seg: 12, round: 7 });
+    const l = 0.23 + 0.07 * rnd(), cuts = 5, deep = i < 3 ? 0.25 : 0.62;
+    L.add(e, [Math.cos(a), Math.sin(a), -0.25 - 0.3 * f], { l, w: l * 1.2, shape: (t) => (0.62 + 0.38 * smooth(0, 0.28, t)) * (1 - t ** 2.1) ** 0.85, hex: i < 2 ? '#7ba24f' : '#3f6f3c', fold: 0.14, droop: 0.5, n: 56, m: 4, back: 0.62, wave: 0.012, rib: 0.3, dark: 0.72 + 0.34 * (1 - f),
+      gap: (t, q) => { const u = (t * 1.15 * cuts) % 1, cut = t > 0.1 && t < 0.86 ? smooth(0.8, 0.9, u) * (1 - smooth(0.97, 1, u)) : 0; return 1 - cut * deep * q; }, paint: (t, s, q) => 1 + 0.16 * (1 - smooth(0, 0.16, Math.abs(((t * 1.15 * cuts + 0.35 + q * 0.25) % 1) - 0.5))) });
   }
+  L.done(b);
 }
-export function snake(b, hex) {
-  const z = pot(b, hex, 0.14, 0.26), g = leafMat('#4f6b47'), q = leafMat('#8a9a5c');
-  for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.02 + 0.065 * Math.sqrt(i / 15); leaf(b, [Math.cos(a) * r, Math.sin(a) * r, z - 0.02], [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 1], 0.42 + rnd() * 0.34, 0.055, i % 3 ? g : q, 0.02); }
+export function calathea(b, hex) {   // oval leaves with a pattern of light and dark stripes
+  Object.assign(b, ONE); const z = pot(b, hex, 0.095, 0.15), L = new Leaves(), stem = plain('#7d6a4c', 0.6), D = new THREE.Color('#2f5638'), G = new THREE.Color('#9db784'), c = new THREE.Color();
+  for (let i = 0; i < 17; i++) {
+    const f = i / 16, a = i * 2.39996, R = 0.045 + 0.095 * f, h = z + 0.2 - 0.13 * f + 0.035 * rnd(), e = [Math.cos(a) * R, Math.sin(a) * R, h]; b.bar([[Math.cos(a) * 0.012, Math.sin(a) * 0.012, z - 0.01], [e[0] * 0.5, e[1] * 0.5, mix(z, h, 0.66)], e], 0.0021, stem, { seg: 6, round: 5 });
+    L.add(e, [Math.cos(a), Math.sin(a), 0.5 - 0.45 * f], { l: 0.125 + 0.03 * rnd(), w: 0.078, hex: '#ffffff', fold: 0.2, droop: 0.42, n: 26, m: 4, wave: 0.02, rib: 0.1, dark: 0.75 + 0.3 * (1 - f * 0.6),
+      paint: (t, s, e2) => c.copy(G).lerp(D, e2 > 0.88 ? 1 : smooth(0.35, 0.65, 0.5 + 0.5 * Math.sin((t - e2 * 0.16) * 44)) * 0.85 * smooth(0.06, 0.2, e2)) });
+  }
+  L.done(b);
 }
-export function monstera(b, hex) {
-  const z = pot(b, hex, 0.18, 0.3), g = leafMat('#3f6140'), stem = plain('#5d7a4a');
-  for (let i = 0; i < 17; i++) { const a = i * 2.4, u = 0.12 + 0.32 * (i / 17), e = [Math.cos(a) * u, Math.sin(a) * u, z + 0.75 - 0.45 * (i / 17) + rnd() * 0.12]; b.rod([0, 0, z], e, 0.005, stem); leaf(b, e, [Math.cos(a), Math.sin(a), 0.25], 0.22 + rnd() * 0.1, 0.2, g, 0.5); }
+export function pilea(b, hex) {   // round leaves like coins
+  Object.assign(b, ONE); const z = pot(b, hex, 0.075, 0.12), L = new Leaves(), stem = plain('#8aa05a', 0.6);
+  for (let i = 0; i < 26; i++) {
+    const f = i / 25, a = i * 2.39996, R = 0.03 + 0.1 * Math.sqrt(f), h = z + 0.17 - 0.12 * f ** 1.3 + 0.02 * rnd(), e = [Math.cos(a) * R, Math.sin(a) * R, h], l = 0.05 + 0.022 * rnd(); b.bar([[0, 0, z + 0.03], [e[0] * 0.55, e[1] * 0.55, mix(z + 0.03, h, 0.75)], e], 0.0014, stem, { seg: 6, round: 5 });
+    L.add([e[0] - Math.cos(a) * l * 0.3, e[1] - Math.sin(a) * l * 0.3, h + 0.004], [Math.cos(a), Math.sin(a), 0.25 - 0.75 * f], { l, w: l * 0.98, shape: (t) => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), hex: '#5d8f45', fold: -0.05, droop: 0.12, n: 10, m: 4, rib: 0.04, dark: 0.75 + 0.32 * (1 - f * 0.5), paint: (t, s, e2) => 1 + 0.35 * (1 - smooth(0, 0.22, Math.hypot(t - 0.3, e2 * 0.5))) });
+  }
+  L.done(b);
+}
+export function fern(b, hex) {   // fine fronds that hang over the edge of the pot
+  Object.assign(b, ONE); const z = pot(b, hex, 0.1, 0.15), L = new Leaves(), stem = plain('#7c8f4e', 0.6);
+  for (let i = 0; i < 30; i++) {
+    const f = i / 29, a = i * 2.39996, R = 0.1 + 0.13 * f, h = 0.2 - 0.07 * f + 0.04 * rnd(), p = [0, 0.3, 0.6, 1].map((u) => [Math.cos(a) * (0.012 + R * u ** 1.25), Math.sin(a) * (0.012 + R * u ** 1.25), z + h * Math.sin(u * (1.75 + 0.75 * f))]), k = curveOf(p); b.bar(p, (t) => 0.0014 - 0.0008 * t, stem, { seg: 9, round: 4 });
+    for (let j = 0; j < 22; j++) for (const q of [-1, 1]) { const t = 0.1 + (0.9 * j) / 22, o = k.getPointAt(t), g = k.getTangentAt(t), sd = new THREE.Vector3().crossVectors(g, UP).normalize(); L.add(planOf(o), planOf(g.clone().multiplyScalar(0.3).addScaledVector(sd, q)), { l: 0.034 * Math.sin(Math.PI * (0.16 + 0.8 * t)) + 0.004, w: 0.011, shape: LANCE, hex: i % 3 ? '#6c9a49' : '#86b058', fold: 0.1, droop: 0.2, n: 2, m: 1, rib: 0.05, dark: 0.62 + 0.45 * t }); }
+  }
+  L.done(b);
 }
