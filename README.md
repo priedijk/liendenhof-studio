@@ -22,7 +22,8 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | Bamboo lamp (your own) on a ceiling hook | It hangs above the table. The cord runs from the hook to the existing ceiling point |
 | Sliding door in light oak with ribbed glass | Daylight comes through, the desk does not show. It repeats the ribbed oak of the cabinets |
 | Wardrobes in grey-beige (IKEA PAX colour) | Close to the linen curtains and the kitchen, so a large cabinet stays quiet |
-| Desk of 200 cm, two screens on one arm | As wide as the shelves above it. The PC stands on the right, above the drawer unit |
+| Washbasins: ribbed light oak, ivory bowls, mirrors with a band of light | The same oak as the living room. It calms the terracotta tiles |
+| Desk of 200 × 80 cm, two screens on one arm | As wide as the shelves above it. The PC stands on the right, above the drawer unit |
 | Palm, money tree, calathea and pilea | Green in each corner. These are usually listed as safe for cats; check the [ASPCA list](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/cat) before you buy |
 | Low oak cabinet, and a sideboard in the hall, with ribbed doors | Closed storage. The sideboard is the place for keys and post |
 | Small coffee table in sand | It repeats the colour of the kitchen on the other side of the room |

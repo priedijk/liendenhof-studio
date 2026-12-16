@@ -526,8 +526,8 @@ export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven b
 }
 
 // ---------- the desk with a drawer unit
-export function deskAlex(b, hex, { w = 2.0, d = 0.6 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
-  const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = -0.29, Y1 = 0.29, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
+export function deskAlex(b, hex, { w = 2.0, d = 0.8 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
+  const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = y0 + 0.01, Y1 = y0 + 0.59, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
   b.box(-w / 2, y0, 0.7, w / 2, d / 2, h, wood(hex, true), { r: 0.006 });
   b.box(X0, Y0 + 0.004, 0.02, X0 + 0.014, Y1, 0.7, white, { solid: false }); b.box(X1 - 0.014, Y0 + 0.004, 0.02, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.687, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.015, X1, Y1, 0.03, white, { solid: false }); b.box(X0 + 0.014, Y0 + 0.03, 0.03, X1 - 0.014, Y1, 0.687, dark, { solid: false }); b.solid(X0, Y0, 0, X1, Y1, 0.7);
   for (let i = 0; i < 5; i++) {   // a drawer front with the curved hand grip cut out of its upper edge
@@ -586,6 +586,34 @@ export function slidingLeaf(b, { w = 0.759, grip = 'n', hex = '#dfc094' } = {}) 
   const W = n * S + 1; for (let i = 0; i < n * S; i++) idx.push(i, i + 1, i + W, i + 1, i + W + 1, i + W); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); b.mesh(geo, glass).renderOrder = 2;
   const y = grip === 'n' ? w - s / 2 : s / 2, black = plain('#1c1b1a', 0.5); for (const x of [x0 - 0.0008, x1 + 0.0008]) { const c = b.mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.0016, 28), black, x, y, 1.0); c.rotation.z = Math.PI / 2; c.scale.z = 1; c.scale.x = 1; }
 }
+
+// ---------- bathroom and toilet. The wall is at y = 0, the front towards -y
+const BOWL = [[0, 0], [0.1, 0], [0.155, 0.025], [0.188, 0.075], [0.2, 0.125], [0.1985, 0.1325], [0.1925, 0.132], [0.186, 0.12], [0.168, 0.066], [0.12, 0.026], [0.05, 0.017], [0, 0.016]];
+function tap(b, x, y, z, h, reach, m, side = 0) {   // a slim bent spout with a lever
+  b.lathe([[0, z], [0.024, z], [0.024, z + 0.006], [0, z + 0.007]], m, x, y, { solid: false, seg: 24 }); b.bar([[x, y, z], [x, y, z + h * 0.55], [x, y, z + h - 0.045], ...[[0.018, -0.008], [0.055, 0], [reach - 0.02, 0], [reach, -0.012], [reach, -0.035]].map(([r, e]) => [x - (side ? r : 0), y - (side ? 0 : r), z + h + e])], 0.0095, m, { seg: 60, tension: 0.35 });
+  b.rod([x, y, z + 0.06], [x + 0.034, y, z + 0.06], 0.0085, m); b.rod([x + 0.034, y, z + 0.06], [x + 0.04, y - 0.004, z + 0.115], 0.0042, m);
+}
+const steel = () => std({ color: '#b9b7b2', roughness: 0.3, metalness: 0.85, envMapIntensity: 1.1 });
+function bowl(b, x, y, z, k, flat) {   // ivory ceramic; its own soft shade, darker towards the drain
+  const m = b.lathe(BOWL.map(([r, h]) => [r * k, h * (k < 1 ? 0.8 : 1)]), std({ color: '#f4eee2', roughness: 0.36, vertexColors: true, userData: { leafy: true } }), x, y, { solid: false, seg: 72, crease: 1.2 }), p = m.geometry.attributes.position, n = m.geometry.attributes.normal, c = new Float32Array(p.count * 3), H = 0.1325 * (k < 1 ? 0.8 : 1);
+  for (let i = 0; i < p.count; i++) { const t = clamp(p.getY(i) / H), inside = p.getX(i) * n.getX(i) + p.getZ(i) * n.getZ(i) < -0.0005 || n.getY(i) > 0.4; c.fill(inside ? 0.66 + 0.34 * t ** 0.8 : 0.5 + 0.5 * t ** 0.6, i * 3, i * 3 + 3); }
+  m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.position.y = z; m.scale.z = flat; return m;
+}
+export function vanity(b, { w = 0.9, d = 0.455 } = {}) {   // a floating oak cabinet with two ribbed drawers and a bowl on a stone top
+  const m = wood('#dfc094'), o = { solid: false }, x = w / 2, z0 = 0.42, z1 = 0.8, mid = 0.61, s = steel();
+  b.box(-x, -d + 0.012, z0, x, -0.002, z1, m, { ...o, along: 'x' }); for (const [a, c] of [[z0 + 0.003, mid - 0.004], [mid + 0.004, z1 - 0.014]]) { b.box(-x + 0.002, -d, a, x - 0.002, -d + 0.014, c, m, { ...o, along: 'z' }); b.ribs(-x + 0.003, x - 0.003, a, c, -d, m); }
+  b.box(-x - 0.006, -d - 0.016, z1, x + 0.006, -0.001, z1 + 0.02, plain('#e7dfd1', 0.45), { ...o, r: 0.004 });
+  b.box(-x - 0.012, -0.013, z1 + 0.02, x + 0.012, -0.001, z1 + 0.112, plain('#e7dfd1', 0.45), { ...o, r: 0.003 });   // the upstand, up to the light that the first basin left on the wall
+  const z = z1 + 0.02; bowl(b, 0, -0.235, z, 1, 1); b.cyl(0, -0.235, z + 0.016, z + 0.021, 0.021, s, o); tap(b, 0, -0.026 - 0.012, z, 0.285, 0.135, s);
+  const amber = std({ color: '#6e4225', roughness: 0.25, envMapIntensity: 0.8 }), k = plain('#1b1b1c', 0.5); b.lathe([[0, z], [0.03, z], [0.032, z + 0.006], [0.032, z + 0.11], [0.013, z + 0.13], [0.013, z + 0.142], [0, z + 0.142]], amber, -0.34, -0.14, o); b.cyl(-0.34, -0.14, z + 0.142, z + 0.168, 0.005, k, o); b.box(-0.345, -0.172, z + 0.166, -0.335, -0.132, z + 0.174, k, o);
+  vase(b, 'round', '#8f9a80', 0.34, -0.13, z, 0.7); twigs(b, 0.34, -0.13, z + 0.1, 4, 0.24);
+}
+export function washstand(b) {   // the toilet: a small ribbed cupboard with an oval bowl, 42 x 22 cm
+  const m = wood('#dfc094'), st = plain('#e7dfd1', 0.45), o = { solid: false }, s = steel(), z = 0.805;
+  b.box(-0.21, -0.2, 0.545, 0.21, -0.002, 0.785, m, { ...o, along: 'x' }); b.ribs(-0.208, 0.208, 0.548, 0.782, -0.2, m); b.box(-0.215, -0.22, 0.785, 0.215, -0.001, z, st, { ...o, r: 0.004 }); b.box(-0.215, -0.012, z, 0.215, -0.001, 0.872, st, { ...o, r: 0.003 });
+  bowl(b, -0.055, -0.116, z, 0.72, 0.68); b.cyl(-0.055, -0.116, z + 0.0125, z + 0.017, 0.016, s, o); tap(b, 0.165, -0.116, z, 0.21, 0.125, s, 1);
+}
+export function ledgeVase(b) { b.lathe([[0, 0], [0.06, 0], [0.066, 0.01], [0.06, 0.008], [0, 0.005]], ceramic('#8f9a80'), 0, 0, { solid: false }); vase(b, 'tall', '#d9cfbf', 0, 0, 0.006, 0.85); twigs(b, 0, 0, 0.19, 5, 0.34); vase(b, 'low', '#8f9a80', 0.42, 0, 0, 0.62); }
 
 // ---------- decoration
 let herd = null;
