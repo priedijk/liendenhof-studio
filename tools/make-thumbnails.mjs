@@ -1,4 +1,4 @@
-// Makes the pictures of the styles in looks/. Run it after a change in STYLES (studio.js):
+// Makes the pictures of the styles in looks/. Run it after a change in STYLES (catalog.js):
 //   npm install --no-save puppeteer-core     (once, in a folder outside OneDrive is fine too)
 //   node tools/make-thumbnails.mjs http://localhost:8080/
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ await page.goto(`${url}#debug`); await page.waitForFunction(() => document.getEl
 for (const key of await page.evaluate(() => [...document.querySelectorAll('#styles button')].map((b) => b.dataset.style))) {
   const data = await page.evaluate(async (k) => {
     const { studio, me } = window.__wt; studio.useStyle(k); await studio.applied();
-    Object.assign(me, { x: 6.75, y: 5.75, yaw: 0.72, pitch: -0.2 }); await new Promise((r) => setTimeout(r, 1500));
+    Object.assign(me, { x: 6.75, y: 4.9, yaw: 0.98, pitch: -0.17 }); await new Promise((r) => setTimeout(r, 1500));
     const b = await studio.shot(); return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); });
   }, key);
   fs.writeFileSync(path.join(out, `${key}.jpg`), Buffer.from(data, 'base64')); console.log(key);

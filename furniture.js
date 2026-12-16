@@ -1,0 +1,598 @@
+// The shapes of the furniture: materials, a small building kit and one function for each kind of piece. catalog.js names them.
+//
+// Plan coordinates: x east, y north, z up, in metres. In three.js that is (x, z, -y). Every piece has its front towards -y.
+// finish() gives each vertex its own soft shade (less light between cushions, under a table top, in a shelf), because the
+// furniture is not part of the baked light of the apartment.
+import * as THREE from 'three';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { bone, ball, chain, mesh as blend } from './cats.js';
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const tau = Math.PI * 2;
+
+// ---------- textures, drawn here; each one repeats without a seam
+function canvasTexture(w, h, draw, color = true) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const lattice = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+function noise(x, y, px, py, s = 0) {   // value noise that repeats after px, py
+  const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), q = (a, b) => lattice(((i + a) % px + px) % px, ((j + b) % py + py) % py, s);
+  return mix(mix(q(0, 0), q(1, 0), u), mix(q(0, 1), q(1, 1), u), v);
+}
+function pixels(w, h, fn) {   // fn(u, v) gives a grey value, or [r, g, b, a], each 0..1
+  return (g) => {
+    const d = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = fn(x / w, y / h), k = (y * w + x) * 4, a = Array.isArray(c);
+      d.data[k] = 255 * (a ? c[0] : c); d.data[k + 1] = 255 * (a ? c[1] : c); d.data[k + 2] = 255 * (a ? c[2] : c); d.data[k + 3] = a ? 255 * c[3] : 255;
+    }
+    g.putImageData(d, 0, 0);
+  };
+}
+const grain = (u, v, s) => {   // oak: slow growth rings, fine fibres, short dark pores
+  const ring = 0.5 + 0.5 * Math.sin(tau * (v * 11 + 1.5 * noise(u * 2, v * 4, 2, 4, s) + 0.5 * noise(u * 5, v * 9, 5, 9, s + 1)));
+  const fibre = noise(u * 22, v * 190, 22, 190, s + 2), pore = smooth(0.8, 0.95, noise(u * 46, v * 250, 46, 250, s + 3));
+  return 0.93 + 0.045 * ring * ring + 0.06 * (fibre - 0.5) - 0.09 * pore * (0.4 + 0.6 * ring);
+};
+const TEX = {
+  wood: [[1.2, 0.5], () => canvasTexture(1024, 512, pixels(1024, 512, (u, v) => grain(u, v, 3)))],
+  boards: [[1.2, 0.6], () => canvasTexture(1024, 512, pixels(1024, 512, (u, v) => {   // a glued top: five boards, each with its own grain
+    const k = Math.floor(v * 5), e = v * 5 - k; return grain((u + lattice(k, 1, 5)) % 1, (v * 0.7 + lattice(k, 2, 5)) % 1, k) * (0.96 + 0.07 * lattice(k, 3, 5)) * (e < 0.012 ? 0.86 : 1); }))],
+  weave: [[0.16, 0.16], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // linen: thick and thin threads over and under
+    const a = u * 64, b = v * 64, over = (Math.floor(a) + Math.floor(b)) % 2, t = over ? a % 1 : b % 1, round = Math.sin(Math.PI * t);
+    const slub = over ? noise(a, v * 5, 64, 5, 4) : noise(u * 5, b, 5, 64, 6); return 0.8 + 0.16 * round + 0.1 * (slub - 0.35); }))],
+  leather: [[0.09, 0.09], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // the fold lines between small cells
+    const n = 26, x = u * n, y = v * n; let a = 9, b = 9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const p = Math.floor(x) + i, q = Math.floor(y) + j, m = (k) => ((k % n) + n) % n, d = Math.hypot(p + lattice(m(p), m(q), 1) - x, q + lattice(m(p), m(q), 2) - y);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    return 0.35 + 0.6 * smooth(0, 0.28, b - a); }), false)],
+  pile: [[0.5, 0.5], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // wool loops in soft rows
+    const row = 0.5 + 0.5 * Math.sin(tau * (v * 28 + 0.25 * noise(u * 6, v * 6, 6, 6))); return 0.82 + 0.1 * row + 0.16 * (noise(u * 120, v * 120, 120, 120, 2) - 0.5) + 0.07 * noise(u * 4, v * 4, 4, 4, 7); }))],
+  cord: [[1, 1], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // a seat of woven paper cord: four triangles that meet in the middle
+    const x = Math.abs(u - 0.5), y = Math.abs(v - 0.5), t = (x > y ? v : u) * 46, edge = smooth(0, 0.02, Math.abs(x - y)); return (0.62 + 0.36 * Math.sin(Math.PI * (t % 1))) * (0.8 + 0.2 * edge) * (0.94 + 0.08 * noise(u * 60, v * 60, 60, 60)); }))],
+  bamboo: [[0.21, 0.21], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // flat strips on the two diagonals, with small open diamonds
+    const n = 9, a = (u + v) * n, b = (u - v + 1) * n, p = a % 1, q = b % 1, w = 0.6, A = p < w, B = q < w; if (!A && !B) return [0.85, 0.72, 0.52, 0];
+    const top = A && (!B || (Math.floor(a) + Math.floor(b)) % 2), t = (top ? p : q) / w, k = (0.8 + 0.2 * Math.sin(Math.PI * t)) * (0.86 + 0.22 * lattice(top ? Math.floor(a) % n : Math.floor(b) % n, top ? 1 : 2, 3)) * (A && B ? 1 : 0.95);
+    return [0.97 * k, 0.86 * k, 0.68 * k, 1]; }))],
+};
+const made = {};
+const tex = (k) => made[k] ||= TEX[k][1]();
+
+// ---------- materials
+export const std = (o) => new THREE.MeshStandardMaterial({ envMapIntensity: 0.62, ...o });
+const cloth = (hex, k, o = {}) => std({ color: hex, roughness: 0.95, map: tex(k), bumpMap: tex(k), bumpScale: 0.6, userData: { size: TEX[k][0] }, ...o });
+export const fabric = (hex) => cloth(hex, 'weave');
+export const leather = (hex) => std({ color: hex, roughness: 0.42, envMapIntensity: 0.8, bumpMap: tex('leather'), bumpScale: 0.22, userData: { size: TEX.leather[0] } });
+export const wood = (hex, boards = false) => { const k = boards ? 'boards' : 'wood'; return std({ color: hex, roughness: 0.6, map: tex(k), userData: { size: TEX[k][0] } }); };
+const metal = (hex = '#26262a') => std({ color: hex, roughness: 0.42, metalness: 0.55 });
+export const plain = (hex, roughness = 0.8) => std({ color: hex, roughness });
+const glow = (hex, day, evening, o = {}) => std({ color: hex, roughness: 0.9, emissive: '#ffb566', emissiveIntensity: day, side: THREE.DoubleSide, userData: { glow: [day, evening] }, ...o });
+export const shift = (hex, l, s = 0) => `#${new THREE.Color(hex).offsetHSL(0, s, l).getHexString()}`;
+
+// ---------- geometry
+// separate triangles, with UVs in metres from the side that each triangle faces; the grain runs along the axis `along`
+function dress(geo, size, along, crease = 0) {
+  const g = crease ? toCreasedNormals(geo, crease) : geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, n = g.attributes.normal.array, uv = new Float32Array((p.length / 3) * 2);
+  const [su, sv] = Array.isArray(size) ? size : [size, size], ou = rnd(), ov = rnd();
+  for (let t = 0; t < p.length; t += 9) {
+    const f = [0, 1, 2].map((k) => Math.abs(n[t + k] + n[t + 3 + k] + n[t + 6 + k])), top = f.indexOf(Math.max(...f)), flat = [0, 1, 2].filter((k) => k !== top);
+    if (flat[1] === along) flat.reverse();
+    for (let k = 0; k < 3; k++) { uv[((t / 3) + k) * 2] = p[t + k * 3 + flat[0]] / su + ou; uv[((t / 3) + k) * 2 + 1] = p[t + k * 3 + flat[1]] / sv + ov; }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (g !== geo) geo.dispose(); return g;
+}
+// A box with round edges. puff = how far each pair of sides swells, like the filling of a cushion; folds = the depth of soft creases
+function softBox(w, h, d, r, { puff = null, folds = 0, step = 0.09, fine = true } = {}) {
+  const half = [w / 2, h / 2, d / 2]; r = Math.min(r, ...half.map((a) => a * 0.98));
+  const k = !fine ? 0 : r > 0.012 ? 4 : 1, list = half.map((a) => {
+    const out = [], i0 = a - (k ? r : 0), n = fine ? Math.max(1, Math.min(puff ? 12 : 16, Math.ceil((2 * i0) / step))) : 1;
+    for (let i = 0; i < k; i++) out.push(-i0 - r * Math.tan((Math.PI / 4) * ((k - i) / k)));
+    for (let i = 0; i <= n; i++) out.push(-i0 + (2 * i0 * i) / n);
+    for (let i = 1; i <= k; i++) out.push(i0 + r * Math.tan((Math.PI / 4) * (i / k)));
+    return out;
+  });
+  const g = new THREE.BoxGeometry(1, 1, 1, ...list.map((l) => l.length - 1)), p = g.attributes.position, n = g.attributes.normal, v = [0, 0, 0], q = [0, 0, 0];
+  for (let i = 0; i < p.count; i++) {
+    v[0] = p.getX(i); v[1] = p.getY(i); v[2] = p.getZ(i);
+    for (let a = 0; a < 3; a++) { v[a] = list[a][Math.round((v[a] + 0.5) * (list[a].length - 1))]; q[a] = k ? clamp(v[a], -(half[a] - r), half[a] - r) : v[a]; }
+    if (k) { const e = v.map((c, a) => c - q[a]), l = Math.hypot(...e) || 1; for (let a = 0; a < 3; a++) v[a] = q[a] + (e[a] / l) * r; n.setXYZ(i, e[0] / l, e[1] / l, e[2] / l); }
+    if (puff) {
+      const t = v.map((c, a) => clamp(c / half[a], -1, 1)), bow = (a) => 1 - Math.abs(t[a]) ** 2.6, o = [...v];
+      for (let a = 0; a < 3; a++) v[a] += puff[a] * t[a] * bow((a + 1) % 3) * bow((a + 2) % 3);
+      if (folds) v[1] += folds * Math.sin(o[0] * 23 + 3 * Math.sin(o[2] * 9)) * Math.sin(o[2] * 17 + o[0] * 5) * (t[1] > 0 ? 1 : 0);
+    }
+    p.setXYZ(i, ...v);
+  }
+  g.userData.bent = !!puff; return g;
+}
+const VOX = 0.03, DIRS = [];
+for (let i = 0; i < 26; i++) { const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt(1 - y * y), a = i * 2.39996; DIRS.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+const MARCH = [0.03, 0.07, 0.12, 0.19, 0.28, 0.4];
+
+export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z0, z1, blocksCats]
+  constructor() { this.group = new THREE.Group(); this.parts = []; this.size = null; this.lamp = null; this.top = false; }
+  mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, z, -y); this.group.add(m); return m; }
+  solid(x0, y0, z0, x1, y1, z1) { this.parts.push([x0, y0, x1, y1, z0, z1, z0 < 0.3 ? 1 : 0]); }
+  box(x0, y0, z0, x1, y1, z1, mat, { r = 0.004, solid = true, puff = null, folds = 0, along = null, fine = true } = {}) {
+    const w = x1 - x0, d = y1 - y0, h = z1 - z0, geo = softBox(w, h, d, r, { puff: puff && [puff[0], puff[2], puff[1]], folds, fine });   // puff in plan order
+    const axis = along == null ? (w >= d && w >= h ? 0 : d >= h ? 2 : 1) : { x: 0, y: 2, z: 1 }[along];
+    if (solid) this.solid(x0, y0, z0, x1, y1, z1);
+    return this.mesh(dress(geo, mat.userData.size || 1, axis, puff ? 1.0 : 0), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  }
+  lathe(profile, mat, x = 0, y = 0, { solid = true, seg = 56, flutes = 0, deep = 0.006, along = 1, crease = 0.6 } = {}) {   // profile: [radius, z] from the bottom to the top
+    if (crease >= 1) {   // a soft shape: a smooth line through the points of the profile
+      const c = new THREE.SplineCurve(profile.map(([r, z]) => new THREE.Vector2(r, z))); profile = c.getPoints(profile.length * 4).map((q) => [Math.max(0, q.x), q.y]);
+    }
+    const n = flutes ? flutes * 6 : seg, geo = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(Math.max(r, 0.0001), z)), n), p = geo.attributes.position;
+    if (flutes) for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), R = Math.hypot(X, Z), k = R > deep * 4 ? 1 - (deep / R) * (1 - Math.abs(Math.sin((Math.atan2(Z, X) * flutes) / 2)) ** 0.7) : 1; p.setX(i, X * k); p.setZ(i, Z * k); }
+    const R = Math.max(...profile.map((q) => q[0])), zs = profile.map((q) => q[1]);
+    if (solid) for (const [i, j] of R > 0.3 ? [[1, 0.3], [0.3, 1], [0.74, 0.74]] : [[0.9, 0.9]]) this.solid(x - R * i, y - R * j, Math.min(...zs), x + R * i, y + R * j, Math.max(...zs));   // a circle as a few rectangles
+    return this.mesh(dress(geo, mat.userData.size || 1, along, flutes ? 1.3 : crease), mat, x, y);
+  }
+  cyl(x, y, z0, z1, r, mat, { top = r, solid = true, open = false } = {}) {
+    if (!open) { const e = Math.min(0.004, (z1 - z0) / 4, r / 3); return this.lathe([[0, z0], [r - e, z0], [r, z0 + e], [top, z1 - e], [top - e, z1], [0, z1]], mat, x, y, { solid, seg: r < 0.05 ? 18 : 48 }); }
+    if (solid) this.solid(x - r * 0.9, y - r * 0.9, z0, x + r * 0.9, y + r * 0.9, z1);
+    return this.mesh(new THREE.CylinderGeometry(top, r, z1 - z0, 48, 6, true), mat, x, y, (z0 + z1) / 2);
+  }
+  bar(points, r, mat, { seg = 0, flat = 1, closed = false, round = 12, tension = 0.5 } = {}) {   // a bent bar through [x, y, z]; r = a radius or r(t)
+    const c = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, z, -y)), closed, 'catmullrom', tension), n = seg || Math.max(2, (points.length - 1) * 7);
+    const g = new THREE.TubeGeometry(c, n, 1, round, closed), p = g.attributes.position, o = new THREE.Vector3(), f = typeof r === 'function' ? r : () => r;
+    for (let i = 0; i <= n; i++) { c.getPointAt(closed && i === n ? 0 : i / n, o); const R = f(i / n); for (let k = 0; k <= round; k++) { const q = i * (round + 1) + k; p.setXYZ(q, o.x + (p.getX(q) - o.x) * R, o.y + (p.getY(q) - o.y) * R * flat, o.z + (p.getZ(q) - o.z) * R); } }
+    g.computeVertexNormals();
+    if (!closed) for (const t of [0, 1]) { const R = f(t); c.getPointAt(t, o); this.mesh(new THREE.SphereGeometry(R, 10, 8), mat, o.x, -o.z, o.y).scale.y = flat; }
+    return this.mesh(g, mat);
+  }
+  rod(a, b, r, mat) { return this.bar([a, b], r, mat, { seg: Math.min(12, Math.max(1, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.1))) }); }
+  legs(w, d, h, r, mat, inset = 0.05) {
+    for (const x of [-w / 2 + inset, w / 2 - inset]) for (const y of [-d / 2 + inset, d / 2 - inset]) this.box(x - r, y - r, 0, x + r, y + r, h, mat, { along: 'z' });
+  }
+  ribs(x0, x1, z0, z1, y, mat, { pitch = 0.024, deep = 0.009 } = {}) {   // a front of half-round slats, towards -y
+    const n = Math.max(1, Math.round((x1 - x0) / pitch)), S = 6, pos = [], idx = [], rows = Math.max(1, Math.ceil((z1 - z0) / 0.09));
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= n * S; i++) { const u = ((i % S) / S) * 2 - 1; pos.push(mix(x0, x1, i / (n * S)), mix(z0, z1, j / rows), 0.0015 - y + deep * (i % S ? Math.sqrt(1 - u * u) : 0)); }
+    const W = n * S + 1; for (let j = 0; j < rows; j++) for (let i = 0; i < n * S; i++) { const a = j * W + i; idx.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return this.mesh(dress(g, mat.userData.size || 1, 1), mat);
+  }
+  loft(rings, mat, paint = null) {   // a closed skin through rings of [x, y, z] with equal counts; paint(i, k) gives the colour of a point
+    const n = rings[0].length, pos = [], idx = [], col = [], mid = (r) => r.reduce((a, p) => a.map((v, k) => v + p[k] / n), [0, 0, 0]);
+    const all = [rings[0].map(() => mid(rings[0])), ...rings, rings[0].map(() => mid(rings[rings.length - 1]))];
+    all.forEach((r, i) => r.forEach((p, k) => { pos.push(p[0], p[2], -p[1]); if (paint) col.push(...new THREE.Color(paint(clamp(i - 1, 0, rings.length - 1), k)).toArray()); }));
+    for (let i = 0; i < all.length - 1; i++) for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + ((k + 1) % n); idx.push(a, b, a + n, b, b + n, a + n); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (paint) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); return this.mesh(dress(g, mat.userData.size || 1, 0, 0.9), mat);
+  }
+  finish() {   // the soft shade; a coarse grid of filled cells tells what stands in front of each point
+    const g = this.group, list = [], cells = new Set(), key = (x, y, z) => (Math.floor(x / VOX) + 512) * 1048576 + (Math.floor(y / VOX) + 64) * 1024 + Math.floor(z / VOX) + 512;
+    g.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), N = new THREE.Matrix3();
+    g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) list.push(o); });
+    for (const o of list) {
+      if (o.material.side === THREE.DoubleSide || o.material.transparent) continue;
+      const p = o.geometry.attributes.position, ix = o.geometry.index, count = ix ? ix.count : p.count, q = (i) => (ix ? ix.getX(i) : i);
+      for (let i = 0; i < count; i += 3) {
+        a.fromBufferAttribute(p, q(i)).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(p, q(i + 1)).applyMatrix4(o.matrixWorld).sub(a); c.fromBufferAttribute(p, q(i + 2)).applyMatrix4(o.matrixWorld).sub(a);
+        const s = Math.max(1, Math.ceil(Math.max(b.length(), c.length()) / (VOX * 0.8)));
+        for (let j = 0; j <= s; j++) for (let k = 0; k <= s - j; k++) cells.add(key(a.x + (b.x * j + c.x * k) / s, a.y + (b.y * j + c.y * k) / s, a.z + (b.z * j + c.z * k) / s));
+      }
+    }
+    for (const o of list) {
+      if (o.material.userData.glow) continue;
+      const p = o.geometry.attributes.position, nn = o.geometry.attributes.normal, old = o.geometry.attributes.color, col = new Float32Array(p.count * 3), seen = new Map(), tint = o.material.map && !o.material.userData.even ? 0.97 + 0.06 * rnd() : 1; N.getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < p.count; i++) {
+        a.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(nn, i).applyMatrix3(N).normalize();
+        const id = Math.round(a.x * 250) * 4e9 + Math.round(a.y * 250) * 2e6 + Math.round(a.z * 250) * 900 + Math.round(n.x * 3 + 3) * 64 + Math.round(n.y * 3 + 3) * 8 + Math.round(n.z * 3 + 3); let s = seen.get(id);
+        if (s === undefined) {
+          let sum = 0, all = 0;
+          for (const d of DIRS) {
+            const w = n.x * d[0] + n.y * d[1] + n.z * d[2]; if (w < 0.15) continue; all += w;
+            for (const t of MARCH) {
+              const x = a.x + n.x * VOX * 1.3 + d[0] * t, y = a.y + n.y * VOX * 1.3 + d[1] * t, z = a.z + n.z * VOX * 1.3 + d[2] * t;
+              if (y < 0) { sum += w * 0.4 * (1 - t / 0.6); break; }
+              if (cells.has(key(x, y, z))) { sum += w * (1 - t / 0.55); break; }
+            }
+          }
+          s = (1 - 0.8 * (sum / (all || 1))) ** 1.25 * (n.y < -0.5 ? 0.75 : 1); seen.set(id, s);
+        }
+        for (let k = 0; k < 3; k++) col[i * 3 + k] = (old ? old.getComponent(i, k) : 1) * s * tint;
+      }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.material.vertexColors = true;
+    }
+    return this;
+  }
+}
+
+// ---------- small things
+function cushion(b, x, y, z, hex, turn, { w = 0.46, h = w, t = 0.085, lean = -0.3 } = {}) {   // a loose cushion that leans on the back; z = its lower edge
+  const g = new THREE.SphereGeometry(1, 34, 24), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {   // a ball pressed into a square pillow
+    const u = p.getX(i), v = p.getY(i), q = p.getZ(i), k = Math.pow(u ** 4 + v ** 4, 0.25) || 1, e = Math.hypot(u, v) / k;
+    p.setXYZ(i, (u * e * w) / 2, (v * e * h) / 2, Math.sign(q) * Math.abs(q) ** 0.8 * t);
+  }
+  g.computeVertexNormals(); const f = fabric(hex), m = b.mesh(dress(g, f.userData.size, 0), f, x, y, z + (h / 2) * Math.cos(lean) - 0.01); m.rotation.set(lean, turn, 0, 'YXZ'); return m;
+}
+function piping(m, w, h, d, r, mat, side = 'top') {   // the round seam of a cushion; m = the cushion that it belongs to
+  if (side === 'front') [h, d] = [d, h];
+  const e = r * 0.29, pts = [], X = w / 2 - e, Z = d / 2 - e, Y = h / 2 - e, c = r * 0.9;
+  for (const [a, q] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const l = [[a * X, q * (Z - c)], [a * (X - c), q * Z]]; pts.push(...(a * q > 0 ? l : l.reverse())); }
+  const three = pts.map(([x, z]) => (side === 'top' ? new THREE.Vector3(x, Y, z) : new THREE.Vector3(x, z, Y)));
+  const curve = new THREE.CatmullRomCurve3(three, true, 'catmullrom', 0.12); m.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.0045, 6, true), mat));
+}
+const BOOKS = ['#8c8a72', '#b7a58a', '#e2dacb', '#4a5566', '#6d6f5c', '#c4ae8c', '#33343a', '#a56a4c', '#d8cfc0'];
+function books(b, x0, x1, y, z, depth = 0.17, tall = 0.24) {   // a row that stands on z, with the backs towards -y
+  let x = x0; const mats = BOOKS.map((c) => plain(c, 0.75));
+  while (x < x1) { const w = 0.016 + rnd() * 0.026, h = tall * (0.76 + rnd() * 0.24), d = depth * (0.82 + rnd() * 0.18); if (x + w > x1) break; b.box(x, y, z, x + w, y + d, z + h, mats[Math.floor(rnd() * mats.length)], { r: 0.002, solid: false }); x += w + 0.0015; }
+}
+function stack(b, x, y, z, n = 3) { for (let i = 0; i < n; i++) { const w = 0.23 - i * 0.02, d = 0.165 - i * 0.012, h = 0.018 + rnd() * 0.014, m = b.box(x - w / 2, y - d / 2, z, x + w / 2, y + d / 2, z + h, plain(BOOKS[(i * 4 + 2) % 9], 0.75), { r: 0.002, solid: false }); m.rotation.y = rnd() * 0.3 - 0.15; z += h; } return z; }
+const ceramic = (hex) => std({ color: hex, roughness: 0.7 });
+const VASES = { tall: [[0.035, 0], [0.055, 0.02], [0.07, 0.09], [0.06, 0.17], [0.03, 0.225], [0.026, 0.25], [0.032, 0.262], [0.026, 0.26], [0.02, 0.22]], round: [[0.045, 0], [0.08, 0.025], [0.098, 0.075], [0.082, 0.125], [0.04, 0.15], [0.036, 0.163], [0.042, 0.17], [0.034, 0.168], [0.028, 0.14]], low: [[0.05, 0], [0.09, 0.012], [0.125, 0.045], [0.135, 0.062], [0.128, 0.06], [0.1, 0.03], [0, 0.018]] };
+const vase = (b, kind, hex, x, y, z, k = 1) => b.lathe(VASES[kind].map(([r, h]) => [r * k, z + h * k]), ceramic(hex), x, y, { solid: false, seg: 40, crease: 1.2 });
+function twigs(b, x, y, z, n = 5, l = 0.45) {   // dry branches with small buds
+  const bark = plain('#7a6550'), bud = plain('#b59b78');
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + 0.6, s = 0.3 + 0.35 * rnd(), p = [0, 0.35, 0.7, 1].map((t) => [x + Math.cos(a) * s * l * t * t * 0.8, y + Math.sin(a) * s * l * t * t * 0.5, z + l * t * (0.8 + 0.25 * rnd())]); b.bar(p, (t) => 0.0026 - 0.0015 * t, bark, { round: 5 });
+    for (let k = 1; k < 6; k++) { const t = 0.35 + k * 0.12, q = p[Math.min(3, Math.floor(t * 3))], r = p[Math.min(3, Math.floor(t * 3) + 1)], f = (t * 3) % 1, m = b.mesh(new THREE.SphereGeometry(0.0075, 8, 6), bud, ...[0, 1, 2].map((e) => mix(q[e], r[e], f) + (rnd() - 0.5) * 0.02)); m.scale.y = 1.6; } }
+}
+
+// ---------- sofas and armchairs
+export function sofa(b, hex, { w, d = 0.94, arm = 0.17, seats = 3, chaise = '', long = 1.6, skin = 'fabric', pillows = null, foot = '#7b5a3d' }) {
+  const f = skin === 'leather' ? leather(hex) : fabric(hex), leg = wood(foot), x0 = -w / 2, x1 = w / 2, y0 = -d / 2, y1 = d / 2, back = 0.19, lea = skin === 'leather';
+  b.box(x0 + 0.01, y0 + 0.02, 0.15, x1 - 0.01, y1 - 0.01, 0.31, f, { r: 0.025 });
+  b.box(x0 + 0.02, y1 - back, 0.28, x1 - 0.02, y1, 0.76, f, { r: 0.055, puff: [0, 0.01, 0.006] });
+  for (const [a, c, side] of [[x0, x0 + arm, 'left'], [x1 - arm, x1, 'right']]) {
+    const y = chaise === side ? y0 + 0.1 : y0, m = b.box(a, y, 0.16, c, y1 - 0.02, 0.61, f, { r: 0.06, puff: [0.012, 0.006, 0.01] }); if (lea) piping(m, arm, 0.45, y1 - 0.02 - y, 0.06, f, 'front');
+  }
+  const inner = (w - 2 * arm) / seats;
+  for (let i = 0; i < seats; i++) {
+    const a = x0 + arm + i * inner, sw = inner - 0.008, sd = d - back - 0.0;
+    const s = b.box(a + 0.004, y0 - 0.005, 0.3, a + inner - 0.004, y1 - back - 0.005, 0.455, f, { r: 0.045, puff: [0.002, 0.012, 0.022], folds: lea ? 0.0022 : 0.0012 }); piping(s, sw, 0.155, sd, 0.045, f);
+    const c = b.box(a + 0.012, y1 - back - 0.17, 0.44, a + inner - 0.012, y1 - back + 0.01, 0.85, f, { r: 0.07, puff: [0.004, 0.03, 0.012] }); c.rotation.x = -0.17; piping(c, inner - 0.024, 0.41, 0.18, 0.07, f, 'front');
+  }
+  if (chaise) {
+    const a = chaise === 'left' ? x0 : x1 - arm - inner, c = a + arm + inner, e = y1 - long;
+    b.box(a + 0.01, e + 0.01, 0.15, c - 0.01, y0 + 0.04, 0.31, f, { r: 0.025 });
+    const s = b.box(a + 0.005, e, 0.3, c - 0.005, y0 + 0.01, 0.455, f, { r: 0.045, puff: [0.004, 0.01, 0.02] }); piping(s, c - a - 0.01, 0.155, y0 + 0.01 - e, 0.045, f);
+    for (const x of [a + 0.08, c - 0.08]) b.cyl(x, e + 0.08, 0, 0.16, 0.014, leg, { top: 0.021 });
+  }
+  for (const x of [x0 + 0.09, x1 - 0.09]) for (const y of [y0 + 0.1, y1 - 0.09]) b.cyl(x, y, 0, 0.16, 0.014, leg, { top: 0.021 });
+  if (w > 1.2) {
+    const l = new THREE.Color(hex).getHSL({}).l, [p, q] = pillows || [shift(hex, l > 0.5 ? -0.12 : 0.18, -0.04), shift(hex, l > 0.5 ? -0.12 : 0.18, -0.04)], y = y1 - back - 0.25;
+    cushion(b, x0 + arm + 0.23, y, 0.46, p, 0.32); if (pillows?.[2]) cushion(b, x0 + arm + 0.44, y - 0.1, 0.46, pillows[2], 0.12, { w: 0.46, h: 0.3, lean: -0.42 }); cushion(b, x1 - arm - 0.24, y, 0.46, q, -0.28);
+  }
+}
+export function woodSofa(b, hex, { w, d = 0.82, seats = 2, timber = '#6b4832' }) {   // loose cushions in an open wooden frame
+  const f = fabric(hex), m = wood(timber), x0 = -w / 2, x1 = w / 2, y0 = -d / 2, y1 = d / 2, k = 0.026;
+  for (const x of [x0 + k, x1 - k]) {
+    b.bar([[x, y0 + 0.05, 0], [x, y0 + 0.055, 0.3], [x, y0 + 0.05, 0.57]], (t) => 0.014 + 0.007 * t, m); b.bar([[x, y1 - 0.02, 0], [x, y1 - 0.1, 0.28], [x, y1 - 0.06, 0.57]], (t) => 0.014 + 0.007 * t, m);
+    b.bar([[x, y0 - 0.005, 0.578], [x, y0 + 0.2, 0.59], [x, y1 - 0.25, 0.585], [x, y1 - 0.02, 0.565]], (t) => 0.027 - 0.008 * t, m, { flat: 0.6 }); b.rod([x, y0 + 0.06, 0.26], [x, y1 - 0.1, 0.24], 0.013, m);
+    b.solid(x - k, y0, 0, x + k, y1, 0.6);
+  }
+  b.box(x0 + 0.04, y0 + 0.035, 0.23, x1 - 0.04, y0 + 0.065, 0.3, m, { r: 0.01 }); b.box(x0 + 0.04, y1 - 0.13, 0.22, x1 - 0.04, y1 - 0.1, 0.29, m, { r: 0.01 });
+  for (const z of [0.46, 0.72]) b.bar([[x0 + k, y1 - 0.09 + (z - 0.5) * 0.28, z], [0, y1 - 0.06 + (z - 0.5) * 0.28, z], [x1 - k, y1 - 0.09 + (z - 0.5) * 0.28, z]], 0.014, m);
+  const each = (w - 0.12) / seats;
+  for (let i = 0; i < seats; i++) {
+    const a = x0 + 0.06 + i * each, s = b.box(a + 0.003, y0 - 0.005, 0.29, a + each - 0.003, y1 - 0.2, 0.43, f, { r: 0.045, puff: [0.002, 0.01, 0.022] }); piping(s, each - 0.006, 0.14, d - 0.195, 0.045, f);
+    const c = b.box(a + 0.008, y1 - 0.27, 0.41, a + each - 0.008, y1 - 0.12, 0.84, f, { r: 0.055, puff: [0.003, 0.025, 0.01] }); c.rotation.x = -0.2; piping(c, each - 0.016, 0.43, 0.15, 0.055, f, 'front');
+  }
+}
+export function pouf(b, hex) { b.lathe([[0, 0], [0.2, 0], [0.24, 0.03], [0.262, 0.12], [0.265, 0.2], [0.262, 0.29], [0.235, 0.375], [0.19, 0.4], [0, 0.415]], fabric(hex), 0, 0, { crease: 1.5 }); }
+
+// ---------- tables
+const disc = (r, z0, z1, under = 0.04) => [[0, z0], [r - under, z0], [r - 0.004, z1 - 0.013], [r, z1 - 0.008], [r - 0.002, z1 - 0.003], [r - 0.008, z1], [0, z1]];   // a top with a light, slanted edge
+export function tableRound(b, hex, { d, h, thick = 0.032, foot = 'column', x = 0, y = 0, top = hex, decor = '' }) {
+  const m = wood(hex), r = d / 2, big = d > 1, t = top === hex ? wood(hex, big) : ceramic(top);
+  b.lathe(disc(r, h - thick, h, big ? 0.06 : 0.03), t, x, y, { seg: 96, along: 0, crease: 0.5 });
+  if (foot === 'column') {   // a ribbed oak column on a round plate
+    const c = big ? 0.2 : r * 0.42, p = big ? 0.31 : r * 0.72;
+    b.lathe([[c * 1.06, 0.03], [c, 0.08], [c * 0.97, h * 0.5], [c, h - thick - 0.02], [c, h - thick]], m, x, y, { flutes: Math.round(c * 150), deep: 0.007 });
+    b.lathe([[0, 0], [p - 0.004, 0], [p, 0.005], [p, 0.02], [p - 0.008, 0.03], [0, 0.032]], m, x, y, { seg: 72, along: 0 }); if (big) b.lathe([[0, h - thick - 0.02], [0.34, h - thick - 0.02], [0.36, h - thick], [0, h - thick]], m, x, y, { along: 0 });
+  } else if (foot === 'pedestal') { b.lathe([[r * 0.5, 0], [r * 0.5, 0.012], [r * 0.2, 0.03], [0.032, 0.09], [0.028, h * 0.5], [0.032, h - thick - 0.05], [0.09, h - thick]], metal(), x, y, { crease: 0.9 }); }
+  else if (foot === 'drum') b.lathe([[0, 0], [r * 0.7, 0], [r * 0.74, 0.02], [r * 0.74, h - thick]], m, x, y, { flutes: Math.round(r * 110), deep: 0.007 });
+  else for (let i = 0; i < 3; i++) {   // three legs that lean out, round at the joint
+    const a = (i * tau) / 3 + 0.5, R = r * 0.62, Q = r * 0.86, c = Math.cos(a), s = Math.sin(a), k = big ? 0.03 : 0.019;
+    b.bar([[x + c * R, y + s * R, h - thick - 0.002], [x + c * mix(R, Q, 0.4), y + s * mix(R, Q, 0.4), h * 0.5], [x + c * Q, y + s * Q, 0.002]], (q) => mix(k, k * 0.62, q), m); b.solid(x + c * Q - 0.03, y + s * Q - 0.03, 0, x + c * Q + 0.03, y + s * Q + 0.03, h - thick);
+  }
+  if (decor === 'dining') { vase(b, 'low', '#b9aa98', 0.02, 0, h, 1.1); for (let i = 0; i < 4; i++) b.mesh(new THREE.SphereGeometry(0.036, 18, 14), plain(i % 2 ? '#8e9a4e' : '#a9763f', 0.5), 0.02 + Math.cos(i * 1.7) * 0.055, Math.sin(i * 1.7) * 0.055, h + 0.06); }
+  if (decor === 'coffee') { stack(b, x - 0.1, y + 0.08, h, 2); vase(b, 'round', '#a9634a', x + 0.14, y - 0.06, h, 0.6); }
+}
+export const tableNest = (b, hex) => {   // a low oak table and a higher, smaller one in the sand colour of the kitchen
+  tableRound(b, hex, { d: 0.78, h: 0.36, foot: 'three', x: -0.12, y: 0.03, decor: 'coffee' }); tableRound(b, hex, { d: 0.46, h: 0.46, foot: 'three', x: 0.4, y: -0.17, top: '#b3a594' });
+};
+export function tableRect(b, hex, { w, d, h, thick = 0.034, frame = 'wood' }) {
+  const m = wood(hex), X = w / 2 - 0.07, Y = d / 2 - 0.07, big = h > 0.6;
+  const top = b.box(-w / 2, -d / 2, h - thick, w / 2, d / 2, h, wood(hex, true), { r: 0.011 }); top.material.userData.even = true;
+  if (frame === 'wood') {
+    const k = big ? 0.032 : 0.024;
+    for (const x of [-X, X]) for (const y of [-Y, Y]) { b.bar([[x * 0.97, y * 0.95, h - thick], [x, y, h * 0.5], [x * 1.02, y * 1.03, 0.002]], (t) => mix(k, k * 0.6, t), m, { round: 18 }); b.solid(x - k, y - k, 0, x + k, y + k, h - thick); }
+    for (const y of [-Y, Y]) b.box(-X, y * 0.95 - 0.011, h - thick - 0.06, X, y * 0.95 + 0.011, h - thick, m); for (const x of [-X, X]) b.box(x * 0.97 - 0.011, -Y, h - thick - 0.06, x * 0.97 + 0.011, Y, h - thick, m);
+  } else {   // two closed frames of flat steel
+    const s = metal(), k = 0.015; for (const x of [-X, X]) { for (const y of [-Y, Y]) b.box(x - k, y - k, 0, x + k, y + k, h - thick, s); b.box(x - k, -Y, 0, x + k, Y, 0.012, s); b.box(x - k, -Y, h - thick - 0.012, x + k, Y, h - thick, s); }
+    b.box(-X, -0.012, h - thick - 0.03, X, 0.012, h - thick, s);
+  }
+}
+
+// ---------- chairs
+export function chairShell(b, hex) {
+  const f = fabric(hex), leg = metal();
+  const s = b.box(-0.235, -0.235, 0.415, 0.235, 0.215, 0.485, f, { r: 0.033, puff: [0, 0, 0.012] }); piping(s, 0.47, 0.07, 0.45, 0.033, f);
+  const rings = []; for (let i = 0; i <= 12; i++) {   // a back that bends around you
+    const t = i / 12, W = 0.235 * (1 - 0.1 * t) * (t > 0.85 ? Math.sqrt(1 - ((t - 0.85) / 0.17) ** 2) : 1), z = mix(0.47, 0.82, t), y = 0.2 + 0.06 * t;
+    rings.push(Array.from({ length: 28 }, (_, k) => { const a = (k / 28) * tau, x = W * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6; return [x, y + 0.025 * Math.sin(a) - 0.95 * x * x, z]; }));
+  }
+  b.loft(rings, f); b.solid(-0.23, 0.15, 0.47, 0.23, 0.26, 0.82);
+  for (const x of [-0.18, 0.18]) for (const y of [-0.18, 0.18]) { b.bar([[x * 0.8, y * 0.8, 0.425], [x * 1.18, y * 1.15, 0]], (t) => 0.0125 - 0.004 * t, leg); b.solid(x - 0.02, y - 0.02, 0, x + 0.02, y + 0.02, 0.42); }
+}
+export function chairWood(b, hex) {
+  const m = wood(hex);
+  b.box(-0.22, -0.22, 0.425, 0.22, 0.21, 0.457, m, { r: 0.014 });
+  for (const x of [-0.18, 0.18]) { b.bar([[x * 0.95, -0.17, 0.43], [x * 1.1, -0.2, 0]], (t) => 0.018 - 0.006 * t, m); b.bar([[x * 1.12, 0.23, 0], [x, 0.175, 0.43], [x * 1.04, 0.2, 0.66], [x * 1.1, 0.25, 0.81]], (t) => 0.011 + 0.007 * Math.sin(Math.PI * t), m); for (const y of [-0.19, 0.19]) b.solid(x - 0.02, y - 0.02, 0, x + 0.02, y + 0.02, 0.43); }
+  b.bar([[-0.215, 0.232, 0.775], [-0.1, 0.262, 0.785], [0, 0.272, 0.787], [0.1, 0.262, 0.785], [0.215, 0.232, 0.775]], 0.011, m, { flat: 3.2 }); b.solid(-0.21, 0.19, 0.46, 0.21, 0.27, 0.82);
+  for (let i = -2; i <= 2; i++) b.bar([[i * 0.06, 0.188, 0.455], [i * 0.066, 0.215, 0.62], [i * 0.07, 0.258 - i * i * 0.004, 0.765]], 0.0065, m);
+}
+export function chairCord(b, hex) {   // round oak, a bent rail as back and arm rest, a seat of paper cord
+  const m = wood(hex), c = cloth('#d8c39c', 'cord');
+  const s = b.box(-0.235, -0.215, 0.405, 0.235, 0.2, 0.452, c, { r: 0.022, puff: [0, 0, -0.012] }), p = s.geometry.attributes.position, uv = s.geometry.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.47 + 0.5, p.getZ(i) / 0.415 + 0.5);
+  for (const q of [-1, 1]) {
+    b.bar([[q * 0.228, -0.2, 0], [q * 0.226, -0.198, 0.24], [q * 0.222, -0.192, 0.452]], (t) => 0.0125 + 0.0055 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)), m);
+    b.bar([[q * 0.2, 0.235, 0], [q * 0.205, 0.195, 0.25], [q * 0.222, 0.185, 0.45], [q * 0.252, 0.15, 0.6], [q * 0.272, 0.075, 0.705]], (t) => 0.0125 + 0.006 * Math.sin(Math.PI * t), m);
+    b.rod([q * 0.224, -0.19, 0.25], [q * 0.207, 0.19, 0.25], 0.0095, m); b.solid(q * 0.225 - 0.02, -0.22, 0, q * 0.225 + 0.02, 0.24, 0.45);
+    b.bar([[q * 0.012, 0.2, 0.455], [q * 0.014, 0.222, 0.56], [q * 0.05, 0.25, 0.66], [q * 0.085, 0.252, 0.722]], 0.0085, m, { flat: 1 });
+  }
+  b.rod([-0.2, 0.196, 0.3], [0.2, 0.196, 0.3], 0.0095, m); b.rod([-0.224, -0.196, 0.36], [0.224, -0.196, 0.36], 0.0095, m);
+  b.bar([[-0.282, -0.075, 0.69], [-0.277, 0.06, 0.708], [-0.21, 0.195, 0.725], [-0.1, 0.26, 0.735], [0, 0.277, 0.738], [0.1, 0.26, 0.735], [0.21, 0.195, 0.725], [0.277, 0.06, 0.708], [0.282, -0.075, 0.69]], (t) => 0.013 + 0.006 * Math.sin(Math.PI * t), m, { seg: 64, flat: 0.95 }); b.solid(-0.24, 0.16, 0.45, 0.24, 0.28, 0.71);
+}
+const starBase = (b, m, R = 0.33) => {
+  const w = plain('#17171a', 0.5);
+  for (let i = 0; i < 5; i++) { const a = (i * tau) / 5 + 0.3, c = Math.cos(a), s = Math.sin(a); b.bar([[c * 0.03, s * 0.03, 0.125], [c * R * 0.55, s * R * 0.55, 0.112], [c * R, s * R, 0.082]], (t) => 0.027 - 0.011 * t, m, { flat: 0.7 }); b.cyl(c * R, s * R, 0.05, 0.075, 0.012, w, { solid: false }); for (const q of [-1, 1]) { const k = b.mesh(new THREE.CylinderGeometry(0.029, 0.029, 0.018, 18), w, c * R + s * q * 0.013, s * R - c * q * 0.013, 0.029); k.rotation.set(Math.PI / 2, 0, 0); k.rotation.order = 'YXZ'; k.rotation.y = a; } }
+  b.solid(-0.25, -0.25, 0, 0.25, 0.25, 0.12); b.cyl(0, 0, 0.1, 0.24, 0.028, m, { solid: false }); b.cyl(0, 0, 0.2, 0.42, 0.015, metal('#8c8c90'), { solid: false });
+};
+export function deskChair(b, hex) {
+  const f = fabric(hex), m = metal(), s = b.box(-0.245, -0.245, 0.43, 0.245, 0.225, 0.505, f, { r: 0.035, puff: [0, 0, 0.012] }); piping(s, 0.49, 0.075, 0.47, 0.035, f);
+  const k = b.box(-0.22, 0.215, 0.6, 0.22, 0.275, 1.02, f, { r: 0.029, puff: [0, 0.012, 0] }); k.rotation.x = -0.12; b.bar([[0, 0.05, 0.425], [0, 0.27, 0.43], [0, 0.31, 0.52], [0, 0.29, 0.76]], 0.016, m, { flat: 1 }); starBase(b, m, 0.31);
+}
+export function raceChair(b, hex) {   // a high-backed gaming chair: black, with bands in the colour of choice. Sizes of a Secretlab Omega
+  const skin = leather('#ffffff'); skin.roughness = 0.5; skin.envMapIntensity = 0.4; skin.bumpScale = 0.12; const K = '#19191b', N = 64, up = (z0, zs) => zs.map((q) => z0 + q);
+  const row = (W, T, wing, place, n = 0.55) => Array.from({ length: N }, (_, k) => { const a = (k / N) * tau, c = Math.cos(a), s = Math.sin(a), x = W * Math.sign(c) * Math.abs(c) ** n, e = Math.abs(x) / 0.265; return place(x, T * Math.sign(s) * Math.abs(s) ** 0.75, wing * smooth(0.5, 1, e) , c); });
+  const band = (x, lo, hi) => Math.abs(x) > lo && Math.abs(x) < hi;
+  // the back: waist, shoulders and a narrower head, 81 cm high
+  const back = [[0, 0.2, 0.9], [0.05, 0.235, 1], [0.15, 0.25, 1.15], [0.28, 0.235, 1], [0.4, 0.245, 1], [0.5, 0.265, 1.1], [0.56, 0.262, 1], [0.62, 0.225, 0.8], [0.67, 0.175, 0.45], [0.73, 0.155, 0.3], [0.78, 0.13, 0.2], [0.805, 0.085, 0.1]], rows = [], xs = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * 0.805, j = Math.max(1, back.findIndex((p) => p[0] >= t)), p = back[j - 1], q = back[j], u = smooth(0, 1, (t - p[0]) / (q[0] - p[0])), W = mix(p[1], q[1], u), wing = 0.075 * mix(p[2], q[2], u), T = 0.042 * (t < 0.03 ? 0.75 : t > 0.76 ? 0.8 : 1);
+    const r = row(W, T, wing, (x, y, f) => [x, 0.235 + t * 0.19 + y - f, 0.47 + t * 0.985]); rows.push(r); xs.push(r.map((v) => [v[0] / W, t, v[0]]));
+  }
+  b.loft(rows, skin, (i, k) => { const [u, t, x] = xs[i][k], front = k > N / 2; return front && ((band(u, 0.66, 0.8) && t > 0.03 && t < 0.6) || (t > 0.6 && t < 0.625 && Math.abs(u) < 0.85)) ? hex : K; });
+  b.solid(-0.25, 0.15, 0.47, 0.25, 0.4, 1.27);
+  // the seat, with raised sides
+  const seat = []; for (let i = 0; i <= 18; i++) { const t = i / 18, W = 0.27 * (0.9 + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.15))) * (t < 0.04 || t > 0.96 ? 0.94 : 1), T = 0.05 * (t < 0.04 ? 0.6 : 1), y = -0.27 + t * 0.52; seat.push(row(W, T, 0.052 * (0.6 + 0.4 * t), (x, z, f) => [x, y, 0.435 + z + f - 0.02 * (1 - smooth(0, 0.14, t))])); }
+  b.loft(seat.map((r) => [...r].reverse()), skin, (i, k) => { const u = Math.abs(Math.cos(((N - 1 - k) / N) * tau)) ** 0.55; return band(u, 0.6, 0.76) && i > 0 && i < 18 && N - 1 - k < N / 2 ? hex : K; }); b.solid(-0.26, -0.27, 0.38, 0.26, 0.25, 0.49);
+  const m = metal('#1d1d20'), pad = plain('#1b1b1e', 0.7);
+  for (const q of [-1, 1]) { b.box(q * 0.315 - 0.028, -0.03, 0.37, q * 0.315 + 0.028, 0.06, 0.645, m, { r: 0.014, solid: false }); b.box(q * 0.315 - 0.05, -0.15, 0.645, q * 0.315 + 0.05, 0.12, 0.675, pad, { r: 0.014 }); b.box(Math.min(q * 0.2, q * 0.335), -0.02, 0.36, Math.max(q * 0.2, q * 0.335), 0.05, 0.376, m, { solid: false });
+    b.cyl(q * 0.262, 0.23, 0.44, 0.47, 0.03, m, { solid: false }).rotation.set(0, 0, 0); b.bar([[q * 0.262, 0.2, 0.43], [q * 0.268, 0.235, 0.47], [q * 0.262, 0.26, 0.56]], 0.018, m); }
+  b.box(-0.13, -0.12, 0.36, 0.13, 0.14, 0.39, m, { r: 0.01, solid: false }); starBase(b, metal('#2a2a2e'), 0.34);
+  const soft = fabric('#2b2b2f'); cushion(b, 0, 0.225, 1.1, '#2b2b2f', 0, { w: 0.27, h: 0.12, t: 0.05, lean: -0.19 }).material = soft; cushion(b, 0, 0.165, 0.56, '#2b2b2f', 0, { w: 0.34, h: 0.19, t: 0.055, lean: -0.19 }).material = soft;
+}
+
+// ---------- rugs
+const PATTERNS = {   // [size of one repeat in metres, draw(context, pixels)]
+  arcs: [1.0, (g, s) => {
+    const c = ['#c99a3f', '#5d6b45', '#ece0c8', '#37342f'], q = s / 4; g.fillStyle = '#c8a37c'; g.fillRect(0, 0, s, s); g.lineWidth = q * 0.5; g.lineCap = 'butt';
+    for (let j = 0; j < 4; j++) for (let i = -1; i < 4; i++) {   // rows of half circles, up and down in turn: a wave
+      const up = (i + j + 4) % 2; g.strokeStyle = c[(((i + 4) >> 1) + j) % 4];
+      g.beginPath(); g.arc((i + 0.5) * q + q / 2 * (j % 2), (j + (up ? 0.75 : 0.25)) * q, q * 0.5, up ? Math.PI : 0, up ? 0 : Math.PI); g.stroke();
+    } }],
+  diamonds: [0.5, (g, s) => {
+    g.fillStyle = '#a8323a'; g.fillRect(0, 0, s, s);
+    for (const [k, c] of [[0.48, '#e7b549'], [0.36, '#1f5a5c'], [0.22, '#f0dfc4'], [0.1, '#a8323a']]) for (const [x, y] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) {
+      g.fillStyle = c; g.beginPath(); const X = x * s, Y = y * s, R = k * s * 0.5; g.moveTo(X, Y - R); g.lineTo(X + R, Y); g.lineTo(X, Y + R); g.lineTo(X - R, Y); g.fill();
+    } }],
+  lines: [0.6, (g, s) => {
+    g.fillStyle = '#e9e2d4'; g.fillRect(0, 0, s, s); g.strokeStyle = '#4c4842'; g.lineWidth = s * 0.016;
+    for (let i = 0; i < 2; i++) for (const k of [0, 1]) { g.beginPath(); const x = (i * s) / 2; g.moveTo(x + (k ? s / 2 : 0), 0); g.lineTo(x + s / 4, s / 2); g.lineTo(x + (k ? 0 : s / 2), s); g.stroke(); } }],
+};
+const patternTex = {};
+function patterned(name) {
+  const [size, draw] = PATTERNS[name];
+  return std({ roughness: 1, map: patternTex[name] ||= canvasTexture(512, 512, (g, s) => {
+    draw(g, s);
+    for (let i = 0; i < 26000; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,0'},.07)`; g.fillRect(rnd() * s, rnd() * s, 2, 2); }   // pile
+  }), userData: { size } });
+}
+export function rug(b, hex, { w, d, round = false, pattern = '', fringe = false }) {
+  const f = pattern ? patterned(pattern) : cloth(hex, 'pile', { roughness: 1, bumpScale: 1 }), edge = cloth(shift(hex, -0.06), 'weave', { roughness: 1 });
+  if (round) { b.lathe([[w / 2, 0.002], [w / 2, 0.014], [w / 2 - 0.006, 0.018], [0, 0.018]], edge, 0, 0, { solid: false, seg: 90, along: 0 }); b.lathe([[w / 2 - 0.03, 0.014], [w / 2 - 0.036, 0.021], [0, 0.021]], f, 0, 0, { solid: false, seg: 90, along: 0 }); }
+  else {
+    b.box(-w / 2, -d / 2, 0.002, w / 2, d / 2, 0.017, edge, { solid: false, r: 0.006 }); b.box(-w / 2 + 0.022, -d / 2 + 0.022, 0.002, w / 2 - 0.022, d / 2 - 0.022, 0.021, f, { solid: false, r: 0.008, along: 'x' });
+    if (fringe) { const t = plain(shift(hex, -0.02), 1), g = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.002, 0.003, 0.055, 5), t, Math.round(d / 0.022) * 2), q = new THREE.Matrix4(), e = new THREE.Euler(); let i = 0;
+      for (const s of [-1, 1]) for (let k = 0; k < Math.round(d / 0.022); k++) { e.set((rnd() - 0.5) * 0.5, 0, Math.PI / 2 + s * 0.06); q.makeRotationFromEuler(e); q.setPosition(s * (w / 2 + 0.026), 0.0065, -d / 2 + 0.011 + k * 0.022); g.setMatrixAt(i++, q); } g.userData.plainColour = true; b.group.add(g); }
+  }
+  b.size = [-w / 2, -d / 2, w / 2, d / 2];
+}
+
+// ---------- cabinets
+function carcass(b, m, w, d, z0, h, { t = 0.022, back = true } = {}) {   // an open case; the front is at -d / 2
+  const x = w / 2, y = d / 2; b.solid(-x, -y, z0, x, y, h);
+  b.box(-x, -y, h - t, x, y, h, m, { r: 0.005, solid: false }); b.box(-x, -y, z0, x, y, z0 + t, m, { r: 0.004, solid: false });
+  for (const s of [-x, x - t]) b.box(s, -y, z0 + t, s + t, y, h - t, m, { r: 0.003, solid: false, along: 'z' }); if (back) b.box(-x + t, y - 0.01, z0 + t, x - t, y, h - t, m, { solid: false });
+}
+export function cabinet(b, hex, { w, h = 0.5, d = 0.4, tv = 0, niche = false, z0 = 0.13, style = false }) {   // ribbed doors; with a niche: an open part in the middle for books
+  const m = wood(hex), t = 0.022, y0 = -d / 2, open = niche ? Math.min(0.52, w * 0.32) : 0, side = (w - 2 * t - open) / 2, n = Math.max(1, Math.round(side / 0.45));
+  carcass(b, m, w, d, z0, h);
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? -w / 2 + t : open / 2; if (open) b.box(s < 0 ? -open / 2 - t : open / 2, y0 + 0.004, z0 + t, s < 0 ? -open / 2 : open / 2 + t, d / 2 - 0.01, h - t, m, { solid: false, along: 'z' });
+    const A = open && s > 0 ? a + t : a, L = open ? side - t : side, B = A + L;
+    b.box(A, y0 + 0.012, z0 + t, B, y0 + 0.03, h - t, m, { solid: false, along: 'z' });
+    for (let i = 0; i < n; i++) b.ribs(A + (i * L) / n + 0.002, A + ((i + 1) * L) / n - 0.002, z0 + t + 0.003, h - t - 0.003, y0 + 0.012, m);
+  }
+  if (open) { const z = (z0 + h) / 2; b.box(-open / 2, y0 + 0.02, z, open / 2, d / 2 - 0.01, z + 0.018, m, { solid: false }); books(b, -open / 2 + 0.02, open / 2 - 0.16, y0 + 0.07, z + 0.018, 0.17, h - z - 0.07); vase(b, 'round', '#c9bba6', open / 2 - 0.09, 0, z + 0.018, 0.75); stack(b, -open / 2 + 0.16, y0 + 0.15, z0 + t, 4); vase(b, 'low', '#8f9a80', open / 2 - 0.13, -0.02, z0 + t, 0.8); }
+  for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const y of [y0 + 0.07, d / 2 - 0.07]) b.bar([[x, y, z0], [x * 1.015, y * 1.06, 0.001]], (q) => 0.019 - 0.007 * q, m);
+  if (style) { vase(b, 'tall', '#d9cfbf', -w / 2 + 0.2, 0.03, h, 1.05); twigs(b, -w / 2 + 0.2, 0.03, h + 0.22, 6, 0.42); stack(b, -w / 2 + 0.52, 0, h, 2); }
+  if (tv) {   // on the wall behind the cabinet, like the original; tv = the diagonal in inches
+    const tw = tv * 0.0254 * 0.8716 + 0.01, th = tv * 0.0254 * 0.4903 + 0.014, z = 0.98;
+    b.box(-tw / 2, d / 2 - 0.05, z, tw / 2, d / 2 - 0.02, z + th, plain('#141416', 0.5), { r: 0.005 });
+    b.box(-tw / 2 + 0.004, d / 2 - 0.052, z + 0.008, tw / 2 - 0.004, d / 2 - 0.049, z + th - 0.004, std({ color: '#07070a', roughness: 0.16, envMapIntensity: 0.5 }), { solid: false, r: 0.001 });
+  }
+}
+export function bookcase(b, hex, { w, h, d = 0.3, legs = 0 }) {
+  const m = wood(hex), t = 0.024, rows = Math.max(1, Math.round((h - legs) / 0.36)), y0 = -d / 2, two = w > 1;
+  carcass(b, m, w, d, legs, h, { t }); if (two) b.box(-t / 2, y0 + 0.004, legs + t, t / 2, d / 2 - 0.01, h - t, m, { solid: false, along: 'z' });
+  for (let i = 0; i < rows; i++) {
+    const z = legs + (i * (h - legs - t)) / rows, H = (h - legs - t) / rows - t; if (i) b.box(-w / 2 + t, y0 + 0.006, z, w / 2 - t, d / 2 - 0.01, z + t, m, { solid: false });
+    for (const s of two ? [-1, 1] : [0]) {   // each shelf another mix of books, baskets and open space
+      const a = s === 0 ? -w / 2 + t : s < 0 ? -w / 2 + t : t / 2, e = s === 0 ? w / 2 - t : s < 0 ? -t / 2 : w / 2 - t, L = e - a, kind = (i * 2 + (s > 0 ? 1 : 0) + (two ? 1 : 0)) % 4, Z = z + t;
+      if (i === 0 && rows > 2) { for (const q of [0, 1]) b.box(a + 0.02 + (q * L) / 2, y0 + 0.03, Z, a + L / 2 - 0.02 + (q * L) / 2, y0 + 0.25, Z + H * 0.72, cloth('#c9b48f', 'weave'), { r: 0.018, solid: false }); continue; }
+      if (kind === 0) { books(b, a + 0.015, a + L * 0.62, y0 + 0.05, Z, 0.17, Math.min(0.27, H * 0.88)); vase(b, 'round', '#b9aa98', e - L * 0.17, y0 + 0.14, Z, 0.85); }
+      if (kind === 1) { stack(b, a + L * 0.24, y0 + 0.15, Z, 4); books(b, a + L * 0.5, e - 0.02, y0 + 0.05, Z, 0.17, Math.min(0.26, H * 0.85)); }
+      if (kind === 2) { vase(b, 'tall', '#8f9a80', a + L * 0.18, y0 + 0.14, Z, Math.min(1, (H * 0.9) / 0.26)); books(b, a + L * 0.36, e - L * 0.12, y0 + 0.05, Z, 0.17, Math.min(0.25, H * 0.85)); }
+      if (kind === 3) { books(b, a + 0.015, a + L * 0.4, y0 + 0.05, Z, 0.17, Math.min(0.27, H * 0.88)); vase(b, 'low', '#a9634a', e - L * 0.24, y0 + 0.15, Z, 0.85); }
+    }
+  }
+  if (legs) for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) for (const y of [y0 + 0.05, d / 2 - 0.05]) b.bar([[x, y, legs], [x * 1.01, y * 1.05, 0.001]], (q) => 0.017 - 0.006 * q, m);
+}
+export function nightstand(b, hex) {   // one drawer over an open shelf
+  const m = wood(hex), w = 0.45, d = 0.38, h = 0.5; carcass(b, m, w, d, 0.15, h, { t: 0.02 }); b.box(-w / 2 + 0.02, -d / 2 + 0.01, 0.32, w / 2 - 0.02, d / 2, 0.338, m, { solid: false });
+  b.box(-w / 2 + 0.022, -d / 2 + 0.006, 0.34, w / 2 - 0.022, -d / 2 + 0.024, h - 0.022, m, { solid: false }); b.ribs(-w / 2 + 0.023, w / 2 - 0.023, 0.342, h - 0.024, -d / 2 + 0.008, m); stack(b, -0.04, -0.02, 0.17, 3);
+  for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) for (const y of [-d / 2 + 0.05, d / 2 - 0.05]) b.bar([[x, y, 0.15], [x * 1.04, y * 1.04, 0.001]], (q) => 0.015 - 0.005 * q, m);
+}
+
+// ---------- the bed
+function drape(b, mat, { w, y0, y1, top, drop, amp = 0.012, s = 1 }) {   // cloth over a mattress of width w, down to `drop` at both sides and at the foot
+  const nx = 46, ny = 40, pos = [], idx = [], half = w / 2, side = top - drop, L = half + side, R = 0.05;
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const u = (i / nx) * 2 - 1, a = Math.abs(u) * L, v = mix(y0, y1, j / ny), k = smooth(half - R, half + R, a), out = Math.max(0, a - half - R);
+    const n = Math.sin(v * 7.3 * s + u * 4) * 0.5 + Math.sin(v * 13.1 + u * 9 + 1.7) * 0.3 + Math.sin(u * 11 - v * 3.1) * 0.4, wave = amp * n * (1 + 1.3 * k);
+    pos.push(Math.sign(u) * (Math.min(a, half) + 0.02 * k + Math.abs(wave) * k), top + wave * (1 - k) + 0.006 - Math.max(0, a - half) * 1 - (k > 0 && a < half ? 0.012 * k : 0), -v);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide; return b.mesh(dress(g, mat.userData.size, 0), mat);
+}
+export function bed(b, hex, { w, head = 'fabric', linen = '#e6dece', throwHex = '#8f9a80' }) {   // w = the mattress width
+  const oak = head !== 'fabric', body = oak ? wood(hex) : fabric(hex), sheet = fabric('#f1ece2'), l = 2.0, o = w + 0.09, y1 = l / 2 + 0.09, y0 = -l / 2 - 0.045;
+  if (oak) {
+    b.box(-o / 2, y1 - 0.035, 0.1, o / 2, y1, 0.96, body, { r: 0.012, along: 'x' }); b.ribs(-o / 2 + 0.03, o / 2 - 0.03, 0.34, 0.93, y1 - 0.036, body, { pitch: 0.036, deep: 0.013 });
+    b.box(-o / 2, y0, 0.17, o / 2, y0 + 0.035, 0.31, body, { r: 0.012 }); for (const s of [-1, 1]) b.box(s * (o / 2 - 0.0175) - 0.0175, y0 + 0.03, 0.17, s * (o / 2 - 0.0175) + 0.0175, y1 - 0.03, 0.31, body, { r: 0.012 }); b.box(-o / 2 + 0.03, y0 + 0.03, 0.24, o / 2 - 0.03, y1 - 0.04, 0.27, body, { solid: false });
+    for (const x of [-o / 2 + 0.06, o / 2 - 0.06]) for (const y of [y0 + 0.07, y1 - 0.06]) { b.cyl(x, y, 0, 0.18, 0.017, body, { top: 0.026 }); }
+  } else {
+    const n = Math.round(o / 0.28); for (let i = 0; i < n; i++) b.box(-o / 2 + (i * o) / n + 0.002, y1 - 0.09, 0.1, -o / 2 + ((i + 1) * o) / n - 0.002, y1, 1.08, body, { r: 0.035, puff: [0.002, 0.012, 0.004] });   // upright padded channels
+    b.box(-o / 2, y0, 0.1, o / 2, y1 - 0.08, 0.31, body, { r: 0.025 }); for (const x of [-o / 2 + 0.1, o / 2 - 0.1]) b.box(x - 0.03, y0 + 0.07, 0, x + 0.03, y0 + 0.13, 0.1, metal());
+  }
+  b.box(-w / 2, -l / 2, 0.29, w / 2, l / 2 - 0.005, 0.51, sheet, { r: 0.05, puff: [0, 0, 0.008] });
+  drape(b, fabric(linen), { w: w + 0.03, y0: -l / 2 - 0.02, y1: l / 2 - 0.62, top: 0.545, drop: 0.3, amp: 0.011 }); drape(b, fabric('#f4efe6'), { w: w + 0.035, y0: l / 2 - 0.82, y1: l / 2 - 0.6, top: 0.556, drop: 0.33, amp: 0.006 });   // the duvet and its folded edge
+  b.box(-w / 2 - 0.015, -l / 2 - 0.028, 0.3, w / 2 + 0.015, -l / 2 + 0.03, 0.55, fabric(linen), { r: 0.027, solid: false, puff: [0, 0.006, 0] });
+  drape(b, cloth(throwHex, 'pile'), { w: w + 0.1, y0: -l / 2 + 0.14, y1: -l / 2 + 0.64, top: 0.572, drop: 0.27, amp: 0.011 });
+  for (const s of [-1, 1]) { cushion(b, (s * w) / 4, l / 2 - 0.2, 0.53, '#f1ece2', 0, { w: w * 0.43, h: 0.46, t: 0.1, lean: -0.7 }); cushion(b, (s * w) / 4, l / 2 - 0.36, 0.53, s < 0 ? linen : shift(linen, -0.03), s * 0.05, { w: w * 0.4, h: 0.42, t: 0.085, lean: -0.62 }); }
+  cushion(b, 0, l / 2 - 0.5, 0.54, throwHex, 0.06, { w: 0.5, h: 0.3, t: 0.07, lean: -0.55 });
+}
+
+// ---------- lamps. b.lamp = the place of the light, for the evening
+function shade(b, x, y, z0, z1, r0, r1, hex = '#efe3cb') {
+  const m = glow(hex, 0.12, 0.85, { map: tex('weave') }), g = b.cyl(x, y, z0, z1, r0, m, { top: r1, open: true, solid: false }), uv = g.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 8, uv.getY(i) * 2);
+  for (const [r, z] of [[r0, z0], [r1, z1]]) { const t = b.mesh(new THREE.TorusGeometry(r, 0.0032, 6, 48), plain('#d8c9ac'), x, y, z); t.rotation.x = Math.PI / 2; }
+  b.mesh(new THREE.SphereGeometry(0.03, 16, 12), glow('#fff3dd', 0.4, 3), x, y, mix(z0, z1, 0.45)); b.lamp = [x, y, (z0 + z1) / 2];
+}
+export function lampTripod(b, hex) {
+  const m = wood(hex); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; b.bar([[Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0], [Math.cos(a) * 0.02, Math.sin(a) * 0.02, 1.2]], (t) => 0.011 + 0.004 * Math.sin(Math.PI * t), m); } b.cyl(0, 0, 1.17, 1.215, 0.035, metal(), { solid: false });
+  b.solid(-0.2, -0.2, 0, 0.2, 0.2, 1.2); shade(b, 0, 0, 1.2, 1.5, 0.21, 0.16);
+}
+export function lampSlim(b, hex) {   // an oak pole on a round foot, with a linen shade
+  const m = wood(hex); b.lathe([[0, 0], [0.135, 0], [0.14, 0.006], [0.138, 0.022], [0.12, 0.03], [0, 0.032]], m, 0, 0, { along: 0 }); b.bar([[0, 0, 0.03], [0, 0, 0.75], [0, 0, 1.3]], (t) => 0.0145 - 0.004 * t, m); b.cyl(0, 0, 1.3, 1.36, 0.016, metal('#8d7448'), { solid: false }); shade(b, 0, 0, 1.2, 1.54, 0.2, 0.165, '#eadfc8');
+}
+export function lampArc(b, hex) {
+  const m = metal(hex), p = []; b.lathe([[0, 0], [0.16, 0], [0.163, 0.01], [0.16, 0.042], [0.15, 0.05], [0, 0.05]], m);
+  p.push([0, 0, 0.05], [0, -0.01, 0.7], [0, -0.06, 1.3], [0, -0.22, 1.7], [0, -0.48, 1.83], [0, -0.74, 1.72], [0, -0.84, 1.6]); b.bar(p, 0.011, m, { seg: 60 }); const e = p[6]; shade(b, e[0], e[1], e[2] - 0.2, e[2], 0.2, 0.1);
+}
+const GLOBE = (b, x, y, z, r) => { const g = new THREE.SphereGeometry(r, 48, 40), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / r, k = 1 - 0.018 * (0.5 + 0.5 * Math.cos(t * 46)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); b.mesh(g, glow('#f6eddc', 0.18, 0.95), x, y, z); b.lamp = [x, y, z]; };
+export function lampTable(b, hex, kind) {   // stands on a cabinet, a desk or a bedside table
+  b.top = true;
+  if (kind === 'paper') { const m = wood(hex); b.lathe([[0, 0], [0.07, 0], [0.072, 0.012], [0.06, 0.018], [0, 0.018]], m, 0, 0, { along: 0 }); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.bar([[Math.cos(a) * 0.055, Math.sin(a) * 0.055, 0.015], [Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.11]], 0.0055, m); } GLOBE(b, 0, 0, 0.2, 0.115); b.solid(-0.1, -0.1, 0, 0.1, 0.1, 0.31); }
+  else if (kind === 'desk') { const m = metal(hex); b.lathe([[0, 0], [0.085, 0], [0.087, 0.008], [0.08, 0.016], [0, 0.017]], m); b.bar([[0, 0.05, 0.015], [0, 0.07, 0.3], [0, 0.02, 0.4], [0, -0.12, 0.42]], 0.0065, m); b.lathe([[0.075, 0.355], [0.07, 0.385], [0.035, 0.425], [0, 0.43]], m, 0, -0.14, { solid: false, crease: 1 }); b.mesh(new THREE.SphereGeometry(0.026, 14, 10), glow('#fff3dd', 0.4, 3), 0, -0.14, 0.375); b.lamp = [0, -0.14, 0.36]; }
+  else { b.lathe([[0, 0], [0.055, 0], [0.085, 0.02], [0.112, 0.075], [0.1, 0.135], [0.05, 0.18], [0.022, 0.2], [0.018, 0.22], [0, 0.22]], ceramic(hex), 0, 0, { crease: 1.2 }); b.cyl(0, 0, 0.21, 0.27, 0.009, metal('#8d7448'), { solid: false }); shade(b, 0, 0, 0.235, 0.42, 0.15, 0.11, '#eadfc8'); }
+}
+export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven bamboo rings, 50 cm wide and 54 cm high, like the SINNERLIG lamp
+  const z = over + 0.7, m = std({ color: hex, roughness: 0.8, map: tex('bamboo'), alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ff9c45', emissiveIntensity: 0.05, userData: { glow: [0.05, 0.55] } }), k = plain('#1c1c1e', 0.5);
+  const ring = (prof) => { const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, z + h)), 72), uv = g.attributes.uv, p = g.attributes.position, R = Math.max(...prof.map((q) => q[0])), n = Math.round((tau * R) / TEX.bamboo[0][0]); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * n, p.getY(i) / TEX.bamboo[0][1]); b.mesh(g, m); };
+  ring([[0.178, 0], [0.187, 0.015], [0.191, 0.06], [0.19, 0.15]]); ring([[0.186, 0.108], [0.222, 0.112], [0.243, 0.13], [0.25, 0.19], [0.25, 0.29], [0.246, 0.36], [0.23, 0.39], [0.184, 0.397]]); ring([[0.19, 0.36], [0.189, 0.46], [0.184, 0.52], [0.168, 0.54]]);
+  const rim = wood('#c9a064'); for (const [r, h] of [[0.18, 0.002], [0.168, 0.54], [0.228, 0.112], [0.23, 0.39]]) { const t = b.mesh(new THREE.TorusGeometry(r, 0.004, 6, 60), rim, 0, 0, z + h); t.rotation.x = Math.PI / 2; }
+  for (let i = 0; i < 3; i++) { const a = i * 2.094; b.rod([0, 0, z + 0.5], [Math.cos(a) * 0.168, Math.sin(a) * 0.168, z + 0.538], 0.002, k); }
+  b.rod([0, 0, z + 0.36], [0, 0, 2.56], 0.0035, k); b.cyl(0, 0, z + 0.3, z + 0.38, 0.021, k, { solid: false }); b.mesh(new THREE.SphereGeometry(0.047, 20, 14), glow('#fff1d8', 0.9, 4), 0, 0, z + 0.26); b.lathe([[0.02, 2.5], [0.045, 2.515], [0.058, 2.55], [0.06, 2.6]], k, 0, 0, { solid: false, crease: 1 });
+  b.size = [-0.25, -0.25, 0.25, 0.25];
+}
+
+// ---------- the desk with a drawer unit
+export function deskAlex(b, hex, { w = 1.4, d = 0.6 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
+  const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = -0.29, Y1 = 0.29, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
+  b.box(-w / 2, y0, 0.7, w / 2, d / 2, h, wood(hex, true), { r: 0.006 });
+  b.box(X0, Y0 + 0.004, 0.02, X0 + 0.014, Y1, 0.7, white, { solid: false }); b.box(X1 - 0.014, Y0 + 0.004, 0.02, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.687, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.015, X1, Y1, 0.03, white, { solid: false }); b.box(X0 + 0.014, Y0 + 0.03, 0.03, X1 - 0.014, Y1, 0.687, dark, { solid: false }); b.solid(X0, Y0, 0, X1, Y1, 0.7);
+  for (let i = 0; i < 5; i++) {   // a drawer front with the curved hand grip cut out of its upper edge
+    const a = X0 + 0.0155, c = X1 - 0.0155, z0 = zs[i] + 0.002, z1 = zs[i + 1] - 0.002, m = (a + c) / 2, s = new THREE.Shape(), g = 0.026;
+    s.moveTo(a, z0); s.lineTo(c, z0); s.lineTo(c, z1); s.lineTo(m + 0.088, z1); s.bezierCurveTo(m + 0.068, z1, m + 0.066, z1 - g, m + 0.045, z1 - g); s.lineTo(m - 0.045, z1 - g); s.bezierCurveTo(m - 0.066, z1 - g, m - 0.068, z1, m - 0.088, z1); s.lineTo(a, z1);
+    const e = new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 1, curveSegments: 10 }); b.mesh(e, white, 0, Y0 + 0.016);
+  }
+  for (const x of [X0 + 0.03, X1 - 0.03]) for (const y of [Y0 + 0.05, Y1 - 0.05]) b.cyl(x, y, 0, 0.018, 0.013, dark, { solid: false });
+  for (const y of [y0 + 0.07, d / 2 - 0.07]) { b.cyl(-w / 2 + 0.08, y, 0.012, 0.7, 0.02, white); b.cyl(-w / 2 + 0.08, y, 0, 0.014, 0.022, dark, { solid: false }); b.cyl(-w / 2 + 0.08, y, 0.69, 0.7, 0.045, white, { solid: false }); }
+  // a wide screen, a keyboard and a mouse on a felt mat
+  const k = plain('#1a1a1d', 0.55), x = -0.12; b.box(x - 0.39, 0.15, h + 0.12, x + 0.39, 0.175, h + 0.47, k, { r: 0.006, solid: false }); b.box(x - 0.384, 0.147, h + 0.128, x + 0.384, 0.151, h + 0.464, std({ color: '#0b0e12', roughness: 0.22, envMapIntensity: 0.6 }), { r: 0.001, solid: false });
+  b.bar([[x, 0.185, h + 0.3], [x, 0.215, h + 0.16], [x, 0.2, h + 0.01]], 0.014, k); b.lathe([[0, h], [0.1, h], [0.1, h + 0.006], [0, h + 0.009]], k, x, 0.19, { solid: false }); b.box(x - 0.4, -0.25, h, x + 0.42, 0.06, h + 0.003, cloth('#7f7f7c', 'weave'), { r: 0.001, solid: false });
+  b.box(x - 0.2, -0.15, h + 0.004, x + 0.16, -0.02, h + 0.02, k, { r: 0.005, solid: false }); for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) b.box(x - 0.194 + c * 0.025, -0.145 + r * 0.0245, h + 0.02, x - 0.173 + c * 0.025, -0.125 + r * 0.0245, h + 0.026, plain('#2c2c31', 0.7), { solid: false, fine: false });
+  const mouse = b.mesh(new THREE.SphereGeometry(0.034, 18, 12), k, x + 0.27, -0.09, h + 0.006); mouse.scale.set(0.9, 0.95, 1.65);
+}
+
+// ---------- decoration
+let herd = null;
+export function giraffe(b, hex) {   // carved wood, 70 cm high; it looks to the right
+  b.top = true;
+  if (!herd) {
+    const leg = (x, s, r) => [bone([x, 0.36, s * 0.026], [x + r * 0.006, 0.2, s * 0.03], 0.021, 0.0125, 0), bone([x + r * 0.006, 0.2, s * 0.03], [x, 0.018, s * 0.032], 0.0125, 0.0085, 0), ball([x + 0.004, 0.01, s * 0.032], [0.015, 0.0105, 0.012], 2)];
+    const parts = [ball([0.0, 0.375, 0], [0.105, 0.05, 0.043], 0), ball([0.065, 0.39, 0], [0.052, 0.056, 0.042], 0), ball([-0.07, 0.372, 0], [0.047, 0.048, 0.041], 0), ...[1, -1].flatMap((s) => [...leg(0.075, s, 1), ...leg(-0.083, s, -1)]),
+      ...chain([[0.085, 0.4, 0, 0.037], [0.115, 0.47, 0, 0.026], [0.138, 0.55, 0, 0.0205], [0.152, 0.625, 0, 0.018]], 0), ball([0.168, 0.645, 0], [0.034, 0.0215, 0.0195], 0), bone([0.175, 0.642, 0], [0.222, 0.62, 0], 0.0165, 0.0115, 1),
+      ...[1, -1].flatMap((s) => [bone([0.153, 0.66, s * 0.008], [0.147, 0.692, s * 0.011], 0.0045, 0.0042, 2), ball([0.146, 0.694, s * 0.011], [0.0064, 0.0064, 0.0064], 2), bone([0.145, 0.652, s * 0.015], [0.133, 0.661, s * 0.037], 0.0075, 0.0035, 1)]), ...chain([[-0.108, 0.395, 0, 0.0075], [-0.128, 0.34, 0, 0.0055], [-0.131, 0.27, 0, 0.005], [-0.131, 0.24, 0, 0.009], [-0.131, 0.215, 0, 0.003]], 1)];
+    herd = blend(parts, { k: 0.018, cell: 0.0042 });
+  }
+  const g = herd.clone(), p = g.attributes.position, col = new Float32Array(p.count * 3), light = new THREE.Color('#ffffff'), dark = new THREE.Color('#6b4a33'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {   // burnt patches with light lines between them, none on the lower legs and the face
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = [x / 0.034, y / 0.036, z / 0.04]; let a = 9, d = 9;
+    for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let e = -1; e <= 1; e++) { const I = Math.floor(q[0]) + e, J = Math.floor(q[1]) + j, L = Math.floor(q[2]) + k, D = Math.hypot(I + lattice(I, J, L) - q[0], J + lattice(J, L, I + 3) - q[1], L + lattice(L, I, J + 7) - q[2]); if (D < a) { d = a; a = D; } else if (D < d) d = D; }
+    const spot = smooth(0.1, 0.2, d - a) * smooth(0.13, 0.24, y) * (1 - smooth(0.165, 0.185, x) * smooth(0.6, 0.62, y)), hoof = y < 0.02 || y > 0.69 || (y < 0.255 && x < -0.12) ? 1 : 0; c.copy(light).lerp(dark, Math.max(spot * 0.85, hoof)); c.toArray(col, i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); const m = wood(hex); m.roughness = 0.5; b.mesh(dress(g, m.userData.size, 1), m, -0.04); b.solid(-0.16, -0.05, 0, 0.16, 0.05, 0.7);
+}
+export function vases(b, hex) { b.top = true; vase(b, 'tall', hex, -0.07, 0.02, 0); twigs(b, -0.07, 0.02, 0.22, 6, 0.4); vase(b, 'round', '#d9cfbf', 0.09, -0.03, 0, 0.8); b.solid(-0.14, -0.08, 0, 0.16, 0.09, 0.26); }
+export function basket(b, hex) {   // a low basket for blankets and toys
+  const m = cloth(hex, 'weave', { side: THREE.DoubleSide, bumpScale: 1.5, userData: { size: [0.5, 0.5] } }); b.lathe([[0, 0.004], [0.17, 0.004], [0.2, 0.03], [0.215, 0.15], [0.2, 0.3]], m, 0, 0, { crease: 1.2 }); const t = b.mesh(new THREE.TorusGeometry(0.2, 0.011, 10, 60), cloth(hex, 'weave'), 0, 0, 0.3); t.rotation.x = Math.PI / 2; cushion(b, 0.01, 0, 0.16, '#8f9a80', 0.4, { w: 0.32, h: 0.3, t: 0.12, lean: -1.2 });
+}
+
+// ---------- plants
+const leafMat = (hex) => std({ color: hex, roughness: 0.62, side: THREE.DoubleSide });
+function leaf(b, at, dir, l, w, mat, droop = 0.35) {   // one leaf from `at` in direction `dir` (plan x, y, z), bent down at the tip
+  const g = new THREE.PlaneGeometry(1, 1, 4, 8), p = g.attributes.position, d = new THREE.Vector3(dir[0], dir[2], -dir[1]).normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, d);
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5, s = p.getX(i) * 2, wide = w * Math.sin(Math.PI * Math.pow(t, 0.72)) * 0.5 + 0.002, v = new THREE.Vector3(at[0], at[2], -at[1]);
+    v.addScaledVector(d, t * l).addScaledVector(side, s * wide).addScaledVector(up, Math.abs(s) * wide * 0.35); v.y -= droop * t * t * l; p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); b.group.add(m); return m;
+}
+function pot(b, hex, r, h) {
+  b.lathe([[0, 0], [r * 0.72, 0], [r * 0.8, 0.012], [r * 0.97, h * 0.6], [r, h - 0.012], [r - 0.006, h], [r - 0.016, h - 0.004], [r - 0.02, h - 0.05]], ceramic(hex), 0, 0, { crease: 1 }); b.cyl(0, 0, h - 0.035, h - 0.025, r * 0.93, plain('#4a3a2c', 1), { solid: false }); return h - 0.03;
+}
+export function olive(b, hex) {   // a small olive tree
+  const z = pot(b, hex, 0.19, 0.34), bark = wood('#8b7a63'), g1 = leafMat('#7c8a63'), g2 = leafMat('#94a07c'); b.bar([[0, 0, z], [0.03, -0.01, 0.6], [0.02, 0.01, 0.95]], (t) => 0.019 - 0.006 * t, bark);
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4, u = 0.5 + rnd() * 0.5, e = [Math.cos(a) * 0.3 * u, Math.sin(a) * 0.3 * u, 1.05 + rnd() * 0.5], s = [0.02, 0.01, 0.8 + rnd() * 0.15]; b.rod(s, e, 0.005, bark);
+    for (let k = 0; k < 16; k++) { const t = 0.35 + 0.65 * (k / 15), c = rnd() * 6.28; leaf(b, s.map((v, q) => v + (e[q] - v) * t), [Math.cos(c), Math.sin(c), rnd() * 1.2 - 0.2], 0.06 + rnd() * 0.03, 0.017, k % 2 ? g1 : g2, 0.2); }
+  }
+}
+export function snake(b, hex) {
+  const z = pot(b, hex, 0.14, 0.26), g = leafMat('#4f6b47'), q = leafMat('#8a9a5c');
+  for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.02 + 0.065 * Math.sqrt(i / 15); leaf(b, [Math.cos(a) * r, Math.sin(a) * r, z - 0.02], [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 1], 0.42 + rnd() * 0.34, 0.055, i % 3 ? g : q, 0.02); }
+}
+export function monstera(b, hex) {
+  const z = pot(b, hex, 0.18, 0.3), g = leafMat('#3f6140'), stem = plain('#5d7a4a');
+  for (let i = 0; i < 17; i++) { const a = i * 2.4, u = 0.12 + 0.32 * (i / 17), e = [Math.cos(a) * u, Math.sin(a) * u, z + 0.75 - 0.45 * (i / 17) + rnd() * 0.12]; b.rod([0, 0, z], e, 0.005, stem); leaf(b, e, [Math.cos(a), Math.sin(a), 0.25], 0.22 + rnd() * 0.1, 0.2, g, 0.5); }
+}

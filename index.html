@@ -4,388 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
-<title>Home studio</title>
+<title>Liendenhof studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23174d3c'/%3E%3Cpath d='M6 11.500 12 6l6 5.500V18H6z' fill='none' stroke='%23fff' stroke-width='1.800' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-/* Layout: full-bleed first-person view; the chrome floats at the corners like annotations on an architect's sheet,
-   with the floor plan (north up, as on the estate-agent drawing) doubling as the map. */
-:root {
-  --bg: #e7e3dc;
-  --panel: rgba(250, 248, 244, 0.88);
-  --panel-solid: #faf8f4;
-  --ink: #23211d;
-  --muted: #6b655c;
-  --line: rgba(35, 33, 29, 0.14);
-  --accent: #3f5a4a;
-  --accent-ink: #f6f3ee;
-  --oak: #c49a6c;
-  --room-day: #efe3d2;
-  --room-wet: #d5e3df;
-  --room-night: #ece1d5;
-  --room-hall: #f3eee6;
-  --wall: #23211d;
-  --me: #c2512f;
-  --f-ui: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
-  --r: 10px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #141517; --panel: rgba(25, 26, 29, 0.84); --panel-solid: #1b1c1f; --ink: #ece8e1; --muted: #a39d93;
-    --line: rgba(236, 232, 225, 0.16); --accent: #a9c7b1; --accent-ink: #14201a; --oak: #d3ab7e;
-    --room-day: #3a332a; --room-wet: #26353a; --room-night: #352e2a; --room-hall: #2a2927; --wall: #ece8e1; --me: #ef8a62;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #141517; --panel: rgba(25, 26, 29, 0.84); --panel-solid: #1b1c1f; --ink: #ece8e1; --muted: #a39d93;
-  --line: rgba(236, 232, 225, 0.16); --accent: #a9c7b1; --accent-ink: #14201a; --oak: #d3ab7e;
-  --room-day: #3a332a; --room-wet: #26353a; --room-night: #352e2a; --room-hall: #2a2927; --wall: #ece8e1; --me: #ef8a62;
-  color-scheme: dark;
-}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
+<link rel="stylesheet" href="ui.css">
 
-[hidden] { display: none !important; }
-html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-ui); overflow: hidden; }
-.stage { position: relative; height: 100%; overflow: hidden; }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
-#view.locked { cursor: none; }
-
-.panel {
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
-  backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1);
-}
-.label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-
-/* title block, like the cartouche on a drawing */
-.sheet { position: absolute; top: 16px; left: 16px; padding: 12px 16px 13px; display: grid; gap: 6px; max-width: min(340px, calc(100% - 32px)); }
-.sheet h1 { margin: 0; font-size: 22px; line-height: 1; font-weight: 750; font-stretch: 78%; letter-spacing: -0.01em; text-wrap: balance; }
-.sheet .where { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.sheet .room { font-size: 15px; font-weight: 600; font-stretch: 92%; }
-.sheet .dims { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-/* rooms */
-.rooms { position: absolute; top: 16px; right: 16px; padding: 8px; display: grid; gap: 2px; min-width: 150px; }
-.rooms .label { padding: 4px 8px 6px; }
-.rooms button {
-  appearance: none; border: 0; background: transparent; color: var(--ink); font: 500 14px/1.2 var(--f-ui);
-  text-align: left; padding: 7px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px;
-}
-.rooms button kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
-.rooms button:hover { background: var(--line); }
-.rooms button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
-.rooms button[aria-current="true"] kbd { color: inherit; opacity: 0.75; }
-
-/* floor plan */
-.plan { position: absolute; left: 16px; bottom: 16px; margin: 0; padding: 10px; display: grid; gap: 6px; }
-.plan canvas { display: block; width: 228px; height: 228px; cursor: crosshair; }
-.plan figcaption { display: flex; justify-content: space-between; gap: 8px; }
-
-/* right-hand dock: the Finishes panel (other agents may stack a button/panel above it) */
-.dock { position: absolute; right: 16px; bottom: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 236px; }
-.paint-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.toggle { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px;
-  font: 500 12.5px/1 var(--f-ui); padding: 6px 10px; cursor: pointer; }
-.toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.paints { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.paints button { appearance: none; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
-.paints button[aria-pressed="true"] { border-color: var(--ink); }
-.paint-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
-.paint-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.paint-row input[type="color"] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
-.linkish { appearance: none; border: 0; background: none; color: var(--muted); font: 500 12.5px var(--f-ui); cursor: pointer; text-decoration: underline; padding: 2px; }
-.tile-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tile-dot { width: 24px; height: 24px; flex: none; border-radius: 5px; border: 1px solid var(--line);
-  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.55) 0 1px, transparent 1px 6px); }
-.tile-dot.vert { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 1px, transparent 1px 6px); }
-.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.seg button { appearance: none; border: 0; background: transparent; color: var(--ink); font: 500 12px/1.2 var(--f-ui); padding: 5px 6px; cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--line); }
-.seg.seg3 { grid-template-columns: 1fr 1fr 1fr; }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.tile-pick select { flex: 1; min-width: 0; font: 500 13px/1.2 var(--f-ui); color: var(--ink); background: var(--panel-solid);
-  border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
-.paint-name { font-size: 12.5px; color: var(--ink); min-height: 1.2em; }
-/* the Finishes panel: one card with a collapsible body of small sections */
-.finishes { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.fin-head { appearance: none; border: 0; background: none; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px; text-align: left; font: inherit; border-radius: var(--r); min-width: 0; width: 100%; }
-.fin-body, .fin-sec, .fin-sec .paints { min-width: 0; }
-.fin-sec .paints { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.fin-head .label { color: var(--ink); }
-.fin-sum { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fin-head i { width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
-.fin-head[aria-expanded="false"] i { transform: rotate(-135deg) translateY(-2px); }
-.fin-head[aria-expanded="true"] .fin-sum { visibility: hidden; }
-.fin-body { display: grid; gap: 12px; padding: 0 12px 12px; max-height: calc(100vh - 370px); overflow-y: auto; scrollbar-width: thin; }
-.fin-body[hidden] { display: none; }
-.fin-sec { display: grid; gap: 6px; }
-.fin-sec + .fin-sec { border-top: 1px solid var(--line); padding-top: 10px; }
-.fin-sec .paints button { background-size: cover; }
-.fin-sec .paints button.tile { border-radius: 6px; }
-#view.painting { cursor: crosshair; }
-.crosshair { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
-  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; }
-
-/* door prompt */
-.door-btn { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 9px 14px; display: flex; gap: 10px; align-items: center;
-  font: 500 14px/1.2 var(--f-ui); color: var(--ink); cursor: pointer; }
-.door-btn kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
-/* tile chips: brick joints for the shower tiles, a 60 x 60 grid for the bathroom tiles */
-.paints button.brick { background-image:
-  linear-gradient(0deg, transparent 0 31%, rgba(255,255,255,.5) 31% 35%, transparent 35% 64%, rgba(255,255,255,.5) 64% 68%, transparent 68%); }
-.paints button.na { opacity: 0.35; }   /* a wall tile not made in the chosen size */
-.seg button.na { opacity: 0.45; }      /* the floor switch when the tile isn't made in 60 x 60 */
-.paints button.grid60 { background-image:
-  linear-gradient(90deg, transparent 0 48%, rgba(0,0,0,.14) 48% 52%, transparent 52%), linear-gradient(0deg, transparent 0 48%, rgba(0,0,0,.14) 48% 52%, transparent 52%); }
-
-/* hint, loader, joystick */
-.hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 9px 14px; font-size: 13px; color: var(--ink);
-  display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 560px); transition: opacity .6s; }
-.hint b { font-family: var(--f-mono); font-weight: 500; font-size: 11.5px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
-.hint.gone { opacity: 0; pointer-events: none; }
-.loader { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 5; }
-.loader .box { width: min(320px, calc(100% - 32px)); display: grid; gap: 10px; }
-.loader .bar { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.loader .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-.loader p { margin: 0; font-size: 14px; color: var(--muted); }
-.loader h2 { margin: 0; font-size: 26px; font-weight: 750; font-stretch: 78%; }
-.joy { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 1.5px solid var(--panel-solid);
-  background: rgba(0,0,0,.12); pointer-events: none; }
-.joy i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--panel-solid); opacity: .9; }
-
-:focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .hint, .loader .bar i { transition: none; } }
-
-@media (max-width: 900px) { .hint { display: none; } }
-@media (max-width: 640px) {
-  .sheet { top: 12px; left: 16px; right: 16px; max-width: none; padding: 10px 12px; }
-  .sheet h1 { font-size: 18px; }
-  .rooms { top: auto; left: 16px; right: 16px; bottom: 16px; display: flex; overflow-x: auto; min-width: 0; padding: 6px; gap: 4px; scrollbar-width: none; }
-  .rooms .label, .rooms kbd { display: none; }
-  .rooms button { flex: 0 0 auto; padding: 8px 10px; }
-  .plan { left: auto; right: 16px; bottom: 72px; padding: 6px; }
-  .plan canvas { width: 118px; height: 118px; }
-  .plan figcaption { display: none; }
-  .dock { right: auto; left: 16px; bottom: 72px; width: min(200px, calc(100% - 170px)); gap: 8px; }
-  .fin-body { max-height: calc(100vh - 330px); }
-  .door-btn { bottom: 210px; }
-}
-.move-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
-.move-row:not(:has(button:not([hidden]))) { display: none; }
-.move-hint { flex-basis: 100%; font-size: 12px; opacity: 0.75; }
-/* studio.js and views.js */
-.views { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; z-index: 2; }
-.views button { appearance: none; border: 0; background: transparent; color: var(--ink); font: 600 13px/1 var(--f-ui); padding: 10px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-.views button:hover { background: var(--line); }
-.views button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.room-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.room-labels button { position: absolute; left: 0; top: 0; pointer-events: auto; appearance: none; border: 0; border-radius: 7px; padding: 5px 9px; cursor: pointer;
-  background: var(--panel-solid); color: var(--ink); font: 600 12px/1.25 var(--f-ui); text-align: center; white-space: nowrap; }
-.room-labels small { display: block; font: 400 10.5px/1.3 var(--f-mono); color: var(--muted); }
-.strip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 12px; padding: 8px; align-items: center; width: max-content; max-width: calc(100% - 560px); z-index: 2; }
-.styles { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; min-width: 0; }
-.styles button { appearance: none; border: 2px solid transparent; background: none; color: var(--ink); border-radius: 9px; padding: 3px; cursor: pointer; display: grid; gap: 5px; justify-items: center;
-  font: 600 12px/1.2 var(--f-ui); flex: 0 0 auto; }
-.styles button img { width: 88px; height: 54px; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
-.styles button:hover { background: var(--line); }
-.styles button[aria-pressed="true"] { border-color: var(--accent); }
-.strip-tools { display: grid; gap: 6px; border-left: 1px solid var(--line); padding-left: 10px; }
-.stage .hint { bottom: 124px; } .stage .door-btn { bottom: 124px; }
-.overview .door-btn, .overview .hint, .overview .crosshair { display: none; }
-.compare { position: absolute; inset: 0; z-index: 10; background: var(--bg); }
-.compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.compare i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; }
-.compare i::after { content: "\2194"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #23211d; display: grid; place-items: center; font: 600 20px/1 var(--f-ui); font-style: normal; }
-.compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
-.compare select { position: absolute; top: 16px; font: 600 14px/1.2 var(--f-ui); padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel-solid); color: var(--ink); }
-#cmp-a { left: 16px; } #cmp-b { right: 16px; }
-#cmp-done { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 22px; font-size: 14px; }
-.compare input:focus-visible ~ #cmp-done { outline: 2px solid var(--me); outline-offset: 2px; }
-.sr { position: absolute; width: 1px; height: 1px; opacity: 0; }
-label.linkish:focus-within { outline: 2px solid var(--me); outline-offset: 2px; }
-.linkish:disabled { opacity: 0.4; cursor: default; }
-.paints.art button { border-radius: 6px; background-size: cover; background-position: center; }
-.st-field, .st-sizes label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
-.st-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; }
-#studio input:not([type="checkbox"]):not([type="file"]), #st-frame { min-width: 0; width: 100%; box-sizing: border-box; font: 500 13px/1.2 var(--f-ui); color: var(--ink);
-  background: var(--panel-solid); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
-#st-glb { font-size: 12px; max-width: 100%; }
-.st-msg:empty { display: none; } .st-msg.bad { color: var(--me); }
-@media (max-width: 1180px) { .strip { max-width: calc(100% - 520px); } .views { top: auto; bottom: 134px; } .stage .door-btn, .stage .hint { bottom: 190px; } }
-@media (max-width: 640px) { .strip { display: none; } .views { bottom: auto; top: 150px; } .stage .door-btn { bottom: 210px; } }
-</style>
-
-<div class="stage" id="stage">
-  <canvas id="view" tabindex="0" aria-label="3D view of the renovated apartment"></canvas>
-
-  <header class="sheet panel">
-    <span class="label">Home studio · 2nd floor</span>
-    <h1>Walk through the apartment</h1>
-    <div class="where"><span class="room" id="room-name">Hall</span><span class="dims" id="room-dims"></span></div>
-    <div><button type="button" class="toggle" id="sound-btn" aria-pressed="true">Cat sounds on</button> <button type="button" class="toggle" id="dn-btn" aria-pressed="false" title="Day / evening (L)" hidden>☀ Day</button></div>
-  </header>
-
-  <nav class="rooms panel" id="rooms" aria-label="Jump to room">
-    <span class="label">Go to</span>
-  </nav>
-
-  <figure class="plan panel">
-    <canvas id="plan" aria-label="Floor plan. Click to move there."></canvas>
-    <figcaption><span class="label">Floor plan · N ↑</span><span class="label" id="plan-scale">1 m</span></figcaption>
-  </figure>
-
-  <div class="views panel" id="views" role="group" aria-label="View" hidden>
-    <button type="button" id="view-walk" aria-pressed="true">Walk</button><button type="button" id="view-orbit" aria-pressed="false">3D overview</button><button type="button" id="view-plan" aria-pressed="false">Floor plan</button>
-  </div>
+<div class="app" id="app">
+<main class="stage" id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D view of the apartment"></canvas>
   <div class="room-labels" id="room-labels" hidden></div>
-  <div class="strip panel" id="strip">
-    <div class="styles" id="styles" role="group" aria-label="Styles"></div>
-    <div class="strip-tools">
-      <button type="button" class="toggle" id="st-compare">Compare</button>
-      <button type="button" class="toggle" id="st-photo">Photo</button>
-    </div>
+
+  <div class="place glass ui">
+    <button type="button" class="place-btn" id="place-btn" aria-expanded="false" aria-controls="place-pop">
+      <span class="mark" data-i="home"></span><span class="place-text"><b id="room-name">Living room</b><small id="room-dims"></small></span><span data-i="chevron"></span>
+    </button>
   </div>
+  <div class="pop glass ui" id="place-pop" hidden><span class="cap">Rooms</span><div id="room-list"></div></div>
+
+  <div class="modes glass ui" id="modes" role="group" aria-label="View">
+    <button type="button" data-mode="first" aria-pressed="true"><span data-i="eye"></span><span>First person</span></button><button type="button" data-mode="third" aria-pressed="false"><span data-i="person"></span><span>Third person</span></button><button type="button" data-mode="plan" aria-pressed="false"><span data-i="plan"></span><span>Floor plan</span></button>
+  </div>
+
+  <div class="tools ui">
+    <div class="glass group"><button type="button" class="ico" id="t-photo" title="Save a photo (C)" data-i="camera"></button><button type="button" class="ico" id="t-saved" title="Saved versions" aria-expanded="false" data-i="bookmark"></button><button type="button" class="ico" id="t-more" title="More" aria-expanded="false" data-i="dots"></button></div>
+    <button type="button" class="primary" id="t-redesign" title="Redesign (R)" aria-pressed="false"><span data-i="brush"></span><span>Redesign</span></button>
+  </div>
+  <div class="pop right glass ui" id="saved-pop" hidden>
+    <span class="cap">Saved versions</span><div id="saved-list"></div>
+    <form class="inline" id="saved-form"><input id="saved-name" maxlength="40" placeholder="Name this version" aria-label="Version name" autocomplete="off"><button type="submit" class="small solid">Save</button></form>
+  </div>
+  <div class="pop right glass ui menu" id="more-pop" hidden></div>
+
+  <div class="rail glass ui" id="rail">
+    <button type="button" class="ico txt" id="r-flat" title="Flat or 3D plan (T)" hidden>3D</button>
+    <button type="button" class="ico" id="r-light" title="Day or evening (L)" aria-pressed="false" data-i="sun"></button>
+    <button type="button" class="ico" id="r-in" title="Closer" data-i="plus"></button><button type="button" class="ico" id="r-out" title="Further away" data-i="minus"></button>
+    <button type="button" class="ico" id="r-reset" title="Reset the view" data-i="reset"></button>
+  </div>
+
+  <figure class="mini glass ui" id="mini"><canvas id="plan" aria-label="Small floor plan. Click to walk there."></canvas><button type="button" class="ico" id="mini-open" title="Open the floor plan (P)" data-i="expand"></button></figure>
+
+  <div class="dock ui" id="dock">
+    <button type="button" class="door-btn glass" id="door-btn" hidden><span id="door-text">Open the door</span><kbd>E</kbd></button>
+    <div class="strip glass"><div class="styles" id="styles" role="group" aria-label="Styles"></div>
+      <div class="strip-tools"><button type="button" class="ico" id="s-palette" title="Colour palettes" aria-expanded="false" data-i="palette"></button><button type="button" class="ico" id="s-compare" title="Compare two styles" data-i="compare"></button></div></div>
+  </div>
+  <div class="pop up glass ui" id="palette-pop" hidden><span class="cap">Colour palette</span><div class="palettes" data-palettes></div></div>
+
+  <div class="tip glass ui" id="tip"><span id="tip-text"></span><button type="button" class="ico" id="tip-help" title="Controls (?)" data-i="help"></button></div>
+  <button type="button" class="glass show-ui" id="show-ui" hidden>Show controls <kbd>H</kbd></button>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="credit">Surroundings: 3D BAG (TU Delft, CC BY 4.0) · PDOK Luchtfoto (CC BY 4.0) · Amsterdam Bomen (CC0)</div>
+  <div class="joy" id="joy" hidden><i></i></div>
+
+  <form class="pop glass name-cat" id="cat-name" hidden>
+    <label for="cat-name-input" class="cap">Name of this cat</label>
+    <div class="inline"><input id="cat-name-input" maxlength="24" autocomplete="off"><button type="submit" class="small solid">Save</button><button type="button" class="small" id="cat-name-cancel">Cancel</button></div>
+  </form>
+
   <div class="compare" id="compare" hidden>
     <img id="cmp-right" alt="Right style"><img id="cmp-left" alt="Left style"><i id="cmp-line"></i>
     <input type="range" id="cmp-split" min="0" max="100" step="0.1" value="50" aria-label="Comparison split">
     <select id="cmp-a" aria-label="Left style"></select><select id="cmp-b" aria-label="Right style"></select>
-    <button type="button" class="toggle" id="cmp-done" aria-pressed="true">Done</button>
+    <button type="button" class="primary" id="cmp-done">Done</button>
   </div>
-  <div class="dock">
-    <section class="finishes panel" id="studio" aria-labelledby="studio-title">
-      <button type="button" class="fin-head" id="studio-toggle" aria-expanded="false" aria-controls="studio-body">
-        <span class="label" id="studio-title">Redesign</span><span class="fin-sum">Furniture · artwork · versions</span><i aria-hidden="true"></i>
-      </button>
-      <div class="fin-body" id="studio-body" hidden>
-        <div class="seg seg3"><button type="button" id="st-tab-furniture">Furniture</button><button type="button" id="st-tab-artwork">Artwork</button><button type="button" id="st-tab-looks">Versions</button></div>
-        <div class="paint-row"><span><button type="button" class="linkish" id="st-undo" disabled>Undo</button> <button type="button" class="linkish" id="st-redo" disabled>Redo</button></span></div>
-        <div class="fin-sec" id="st-furniture">
-          <div class="move-row"><button type="button" class="toggle" id="move-btn" aria-pressed="false" title="Move furniture (M)" hidden>Move furniture</button> <button type="button" class="linkish" id="move-reset" hidden>Reset layout</button><span class="move-hint" id="move-hint" hidden></span></div>
-          <span class="paint-name" id="st-none">Select a piece to replace it.</span>
-          <div class="fin-sec" id="st-piece" hidden>
-            <span class="paint-name" id="st-name"></span>
-            <div class="tile-pick"><select id="st-variant" aria-label="Replace with"></select></div>
-            <div class="paints" id="st-colours" role="group" aria-label="Colour"></div>
-            <button type="button" class="linkish" id="st-remove">Remove this piece</button>
-          </div>
-          <span class="label">Add</span>
-          <div class="tile-pick"><select id="st-add" aria-label="Furniture to add"></select><button type="button" class="toggle" id="st-add-btn">Add</button></div>
-          <form class="fin-sec" id="st-form" hidden>
-            <label class="st-field">Name <input id="st-label" maxlength="40" autocomplete="off"></label>
-            <label class="st-field" id="st-file-row">3D file <input type="file" id="st-glb" accept=".glb"></label>
-            <div class="st-sizes"><label>Width, cm <input type="number" id="st-w" min="5" max="400"></label><label>Depth, cm <input type="number" id="st-d" min="5" max="400"></label><label>Height, cm <input type="number" id="st-h" min="2" max="255"></label></div>
-            <div class="paint-row"><button type="submit" class="toggle" aria-pressed="true">Place it</button><button type="button" class="linkish" id="st-form-cancel">Cancel</button></div>
-          </form>
-        </div>
-        <div class="fin-sec" id="st-artwork" hidden>
-          <div class="paint-head"><button type="button" class="toggle" id="st-hang" aria-pressed="false">Hang artwork</button>
-            <label class="linkish">Add pictures<input type="file" id="st-art-file" accept="image/*" multiple class="sr"></label></div>
-          <div class="paints art" id="st-library" role="group" aria-label="Your pictures"></div>
-          <div class="fin-sec" id="st-art-opts" hidden>
-            <span class="paint-name" id="st-art-size"></span>
-            <div class="st-sizes"><label>Width, cm <input type="number" id="st-art-w" min="10" max="250" value="50"></label><label>Frame <select id="st-frame"></select></label><label>Mount <input type="checkbox" id="st-mat"></label></div>
-            <button type="button" class="linkish" id="st-art-remove" hidden>Take it off the wall</button>
-            <button type="button" class="linkish" id="st-art-forget" hidden>Delete this picture</button>
-          </div>
-          <button type="button" class="linkish" id="st-prints-back" hidden>Put the Rotterdam prints back</button>
-        </div>
-        <div class="fin-sec" id="st-looks-sec" hidden>
-          <form class="tile-pick" id="st-look-save"><input id="st-look-name" maxlength="40" placeholder="Name this version" aria-label="Version name" autocomplete="off"><button type="submit" class="toggle">Save</button></form>
-          <div class="tile-pick"><select id="st-looks" aria-label="Saved versions"></select><button type="button" class="toggle" id="st-look-go" disabled>Open</button></div>
-          <button type="button" class="linkish" id="st-look-delete" hidden>Delete this version</button>
-          <div class="paint-row"><button type="button" class="linkish" id="st-export">Download backup</button><label class="linkish">Open backup<input type="file" id="st-import" accept=".json" class="sr"></label></div>
-        </div>
-        <span class="paint-name st-msg" id="studio-msg" role="status"></span>
-      </div>
-    </section>
-    <!-- one collapsible "Finishes" panel: wall paint, shower tiles, bathroom floor/wall tiles, wood floor -->
-    <section class="finishes panel" id="finishes" aria-labelledby="finishes-title">
-      <button type="button" class="fin-head" id="finishes-toggle" aria-expanded="true" aria-controls="finishes-body">
-        <span class="label" id="finishes-title">Finishes</span><span class="fin-sum" id="finishes-sum"></span><i aria-hidden="true"></i>
-      </button>
-      <div class="fin-body" id="finishes-body">
-        <div class="fin-sec paint">
-          <div class="paint-head">
-            <span class="label" id="paint-title">Wall paint</span>
-            <button type="button" class="toggle" id="paint-toggle" aria-pressed="false">Paint walls</button>
-          </div>
-          <div class="paints" id="paints" role="group" aria-labelledby="paint-title"></div>
-          <span class="paint-name" id="paint-name"></span>
-          <div class="paint-row">
-            <label for="paint-custom">Any colour <input type="color" id="paint-custom" value="#b3b293"></label>
-            <button type="button" class="linkish" id="paint-reset">Reset walls</button>
-          </div>
-        </div>
-        <div class="fin-sec tiles">
-          <span class="label" id="tiles-title">Shower &amp; toilet tiles</span>
-          <div class="tile-pick"><span class="tile-dot vert" id="tiles-dot"></span><select id="tiles-select" aria-labelledby="tiles-title"></select></div>
-          <span class="paint-name" id="tiles-name"></span>
-        </div>
-        <div class="fin-sec" id="shower-panel" hidden>
-          <span class="label" id="shower-title">Shower front</span>
-          <div class="seg seg3" id="shower-opts" role="group" aria-labelledby="shower-title"><button type="button" data-v="walkin">Walk-in</button><button type="button" data-v="curb_door">Curb + door</button><button type="button" data-v="curb">Curb, no door</button></div>
-          <span class="paint-name" id="shower-name"></span>
-        </div>
-        <div class="fin-sec" id="ledge-panel" hidden>
-          <span class="label" id="ledge-title">Shower ledge</span>
-          <div class="seg" id="ledge-opts" role="group" aria-labelledby="ledge-title"><button type="button" data-l="sill">Floor-tile sill</button><button type="button" data-l="tiled">Tiled top</button></div>
-          <span class="paint-name" id="ledge-name"></span>
-        </div>
-        <div class="fin-sec" id="sand-panel" hidden>
-          <span class="label" id="sand-title">Bathroom wall tiles</span>
-          <div class="paints" id="sand-chips" role="group" aria-labelledby="sand-title"></div>
-          <div class="seg" id="sand-size" role="group" aria-label="Wall tile size"><button type="button" data-s="60x120">60 × 120</button><button type="button" data-s="60x60">60 × 60</button><button type="button" data-s="30x60">30 × 60</button></div>
-          <div class="seg" id="sand-floor" role="group" aria-label="Bathroom and toilet floor"><button type="button" data-f="bremen">Floor Bremen 60 × 120</button><button type="button" data-f="same">Floor the same 60 × 60</button></div>
-          <span class="paint-name" id="sand-name"></span>
-        </div>
-        <div class="fin-sec" id="floor-panel" hidden>
-          <span class="label" id="floor-title">Wood floor</span>
-          <div class="paints" id="floor-chips" role="group" aria-labelledby="floor-title"></div>
-          <span class="paint-name" id="floor-name"></span>
-        </div>
-        <div class="fin-sec" id="kitchen-panel" hidden>
-          <span class="label" id="kfront-title">Kitchen fronts</span>
-          <div class="paints" id="kfront-chips" role="group" aria-labelledby="kfront-title"></div>
-          <span class="label" id="ktop-title">Worktop</span>
-          <div class="paints" id="ktop-chips" role="group" aria-labelledby="ktop-title"></div>
-          <span class="paint-name" id="kitchen-name"></span>
-        </div>
-        <div class="fin-sec" id="balc-panel" hidden>
-          <span class="label" id="balc-title">Balcony walls</span>
-          <div class="paints" id="balc-chips" role="group" aria-labelledby="balc-title"></div>
-          <span class="paint-name" id="balc-name"></span>
+  <div class="sheet" id="help" hidden><div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="help-title"><header><h2 id="help-title">Controls</h2><button type="button" class="ico" id="help-close" title="Close" data-i="close"></button></header><div class="keys" id="help-keys"></div></div></div>
+</main>
+
+<aside class="side" id="side" aria-label="Redesign" hidden>
+  <header><h2 id="side-title">Redesign</h2><button type="button" class="ico" id="undo" title="Undo (Ctrl+Z)" disabled data-i="undo"></button><button type="button" class="ico" id="redo" title="Redo (Ctrl+Y)" disabled data-i="redo"></button><button type="button" class="ico" id="side-close" title="Close (Esc)" data-i="close"></button></header>
+  <nav class="tabs" id="tabs"><button type="button" data-tab="room">In room</button><button type="button" data-tab="furniture">Furniture</button><button type="button" data-tab="art">Art</button><button type="button" data-tab="colours">Colours</button></nav>
+  <div class="side-body" id="side-body">
+    <section id="p-piece" hidden></section>
+    <section id="p-room" hidden></section>
+    <section id="p-furniture" hidden></section>
+    <section id="p-art" hidden></section>
+    <section id="p-colours" hidden>
+      <span class="cap">Palettes</span><div class="palettes" data-palettes></div>
+      <div class="sec"><div class="row"><span class="cap">Wall paint</span><button type="button" class="link" id="paint-reset">Reset walls</button></div>
+        <div class="dots" id="paints" role="group" aria-label="Paint colour"></div><span class="note" id="paint-name"></span>
+        <div class="row"><label class="custom">Own colour <input type="color" id="paint-custom" value="#b3b293"></label><span class="row tight"><button type="button" class="small" id="paint-room">Whole room</button><button type="button" class="small" id="paint-toggle" aria-pressed="false">One wall</button></span></div></div>
+      <div class="sec" id="finishes">
+        <button type="button" class="fold" id="finishes-toggle" aria-expanded="true" aria-controls="finishes-body"><b>Kitchen, bathroom and floors</b><span id="finishes-sum" hidden></span><span data-i="chevron"></span></button>
+        <div class="fin-body" id="finishes-body">
+          <div class="fin-sec" id="floor-panel" hidden><span class="cap" id="floor-title">Wood floor</span><div class="dots" id="floor-chips" role="group" aria-labelledby="floor-title"></div><span class="note" id="floor-name"></span></div>
+          <div class="fin-sec" id="kitchen-panel" hidden><span class="cap" id="kfront-title">Kitchen fronts</span><div class="dots" id="kfront-chips" role="group" aria-labelledby="kfront-title"></div>
+            <span class="cap" id="ktop-title">Worktop</span><div class="dots" id="ktop-chips" role="group" aria-labelledby="ktop-title"></div><span class="note" id="kitchen-name"></span></div>
+          <div class="fin-sec tiles"><span class="cap" id="tiles-title">Shower and toilet tiles</span><div class="row tight"><span class="tile-dot vert" id="tiles-dot"></span><select id="tiles-select" aria-labelledby="tiles-title"></select></div><span class="note" id="tiles-name"></span></div>
+          <div class="fin-sec" id="shower-panel" hidden><span class="cap" id="shower-title">Shower front</span><div class="seg seg3" id="shower-opts" role="group" aria-labelledby="shower-title"><button type="button" data-v="walkin">Walk-in</button><button type="button" data-v="curb_door">Curb + door</button><button type="button" data-v="curb">Curb, no door</button></div><span class="note" id="shower-name"></span></div>
+          <div class="fin-sec" id="ledge-panel" hidden><span class="cap" id="ledge-title">Shower ledge</span><div class="seg" id="ledge-opts" role="group" aria-labelledby="ledge-title"><button type="button" data-l="sill">Floor-tile sill</button><button type="button" data-l="tiled">Tiled top</button></div><span class="note" id="ledge-name"></span></div>
+          <div class="fin-sec" id="sand-panel" hidden><span class="cap" id="sand-title">Bathroom wall tiles</span><div class="dots" id="sand-chips" role="group" aria-labelledby="sand-title"></div>
+            <div class="seg seg3" id="sand-size" role="group" aria-label="Wall tile size"><button type="button" data-s="60x120">60 × 120</button><button type="button" data-s="60x60">60 × 60</button><button type="button" data-s="30x60">30 × 60</button></div>
+            <div class="seg" id="sand-floor" role="group" aria-label="Bathroom and toilet floor"><button type="button" data-f="bremen">Floor Bremen 60 × 120</button><button type="button" data-f="same">Floor the same 60 × 60</button></div><span class="note" id="sand-name"></span></div>
+          <div class="fin-sec" id="balc-panel" hidden><span class="cap" id="balc-title">Balcony walls</span><div class="dots" id="balc-chips" role="group" aria-labelledby="balc-title"></div><span class="note" id="balc-name"></span></div>
         </div>
       </div>
     </section>
   </div>
+  <footer><button type="button" class="link" id="side-reset">Reset this layout</button><button type="button" class="small solid" id="side-save">Save version</button></footer>
+</aside>
 
-  <button type="button" class="door-btn panel" id="door-btn" hidden><span id="door-text">Open the door</span><kbd>E</kbd></button>
-  <div class="crosshair" id="crosshair" hidden></div>
-
-  <div class="hint panel" id="hint">
-    <span><b>Click</b> to look around</span><span><b>W A S D</b> walk</span><span><b>Shift</b> faster</span><span><b>E</b> doors, curtains</span><span><b>V</b> views</span><span><b>M</b> move furniture</span><span><b>H</b> hang artwork</span><span><b>P</b> paint</span><span><b>Click</b> a cat to pet it</span><span><b>Right-click</b> to name it</span><span><b>1–7</b> rooms</span><span><b>Esc</b> release mouse</span>
-  </div>
-
-  <div class="joy" id="joy" hidden><i></i></div>
-  <form class="panel" id="cat-name" hidden style="position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;padding:14px 16px;display:flex;gap:8px;align-items:center">
-    <label for="cat-name-input" class="label">Cat's name</label>
-    <input id="cat-name-input" maxlength="24" autocomplete="off" style="font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);width:10em">
-    <button type="submit" class="toggle" aria-pressed="true">Save</button><button type="button" class="toggle" id="cat-name-cancel">Cancel</button>
-  </form>
-  <div style="position:fixed;right:10px;bottom:1px;font-size:10px;line-height:14px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;z-index:5">Surroundings: 3D BAG (TU Delft, CC BY 4.0) · PDOK Luchtfoto (CC BY 4.0) · Amsterdam Bomen (CC0)</div>
-
-  <div class="loader" id="loader">
-    <div class="box">
-      <span class="label">Home studio</span>
-      <h2>Building the apartment</h2>
-      <div class="bar"><i id="bar"></i></div>
-      <p id="load-msg">Loading the 3D model…</p>
-    </div>
-  </div>
+<div hidden><button id="sound-btn" type="button"></button><button id="dn-btn" type="button"></button></div>
+<div class="loader" id="loader"><div class="box"><span class="mark" data-i="home"></span><h2>Building the apartment</h2><div class="bar"><i id="bar"></i></div><p id="load-msg">Loading the 3D model…</p></div></div>
 </div>
 
 <script type="importmap">
@@ -402,6 +124,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { setupStudio } from './studio.js';
 import { setupViews } from './views.js';
+import { setupUI } from './ui.js';
+import { buildCat, animateCat, catDetail } from './cats.js';
 
 const ROOMS = [   // spawn key, label, plan-rect names that count as this room, plan tint
   ['hall', 'Hall', ['Hall', 'Hall west', 'Corridor', 'Storage'], 'hall'],
@@ -409,7 +133,7 @@ const ROOMS = [   // spawn key, label, plan-rect names that count as this room, 
   ['kitchen', 'Kitchen', ['Kitchen'], 'day'],
   ['bathroom', 'Bathroom', ['Bathroom'], 'wet'],
   ['toilet', 'Toilet', ['Toilet'], 'wet'],
-  ['bedroom1', 'Bedroom 1', ['Bedroom 1'], 'night'],
+  ['bedroom1', 'Bedroom', ['Bedroom 1'], 'night'],
   ['study', 'Study', ['Study'], 'day'],
   ['landing', 'Landing', ['Landing'], 'hall'],
   ['balcony', 'Balcony', ['Balcony'], 'hall'],
@@ -511,11 +235,11 @@ const EVE_EV = 0.7;                                   // eyes adapt: evening exp
 const EVE_WARM = new THREE.Color(1.0, 0.72, 0.46), EVE_DUSK = new THREE.Color(0.10, 0.12, 0.22);
 const outsideMats = [], glowMats = [];
 let eveTarget = 0, eveLoaded = null, mixShown = -1, dayBg = null;
-// lamps on a movable piece (meta.lamps: the floor lamp, the desk lamp) are not in the evening bake: the baked materials
+// lamps on a movable piece (meta.lamps and the lamps of the catalogue) are not in the evening bake: the baked materials
 // add them live, wherever the piece stands. No shadows, so each lights only the room it stands in (plus a little bounce).
 let LAMP_K = 1.0;                                      // Cycles watts -> lightmap irradiance (matched to the old bake)
-const LAMPS = { pos: { value: [new THREE.Vector3(), new THREE.Vector3()] }, pow: { value: [0, 0] },
-  box: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
+const LAMP_N = 6, six = (make) => Array.from({ length: LAMP_N }, make);   // the six lamps nearest to you
+const LAMPS = { pos: { value: six(() => new THREE.Vector3()) }, pow: { value: six(() => 0) }, box: { value: six(() => new THREE.Vector4()) } };
 function bakedShader(s) {   // lightmap only: drop direct lights, ambient and the environment's diffuse; keep reflections
   s.uniforms.lightMap2 = this.userData.lm2 || { value: this.lightMap };
   s.uniforms.lmMix = LM_MIX; s.uniforms.lmScale2 = LM_SCALE2;
@@ -529,33 +253,46 @@ function bakedShader(s) {   // lightmap only: drop direct lights, ambient and th
       THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_(POINT|SPOT|DIR|RECT_AREA)_LIGHTS > 0/g, '0 > 0'))
     .replace('#include <lightmap_pars_fragment>',
       '#include <lightmap_pars_fragment>\nuniform sampler2D lightMap2;\nuniform float lmMix;\nuniform float lmScale2;\n' +
-      'uniform vec3 lampPos[ 2 ];\nuniform float lampPow[ 2 ];\nuniform vec4 lampBox[ 2 ];\nvarying vec3 vLampW;')
+      'uniform vec3 lampPos[ 6 ];\nuniform float lampPow[ 6 ];\nuniform vec4 lampBox[ 6 ];\nvarying vec3 vLampW;')
     .replace('#include <lights_fragment_maps>',
       'irradiance = vec3( 0.0 );\n\treflectedLight.directDiffuse = vec3( 0.0 );\n\treflectedLight.directSpecular = vec3( 0.0 );\n' +
       THREE.ShaderChunk.lights_fragment_maps.replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;',
         'vec3 lightMapIrradiance = mix( lightMapTexel.rgb, texture2D( lightMap2, vLightMapUv ).rgb * lmScale2, lmMix ) * lightMapIntensity;') +
       '\n\tiblIrradiance = vec3( 0.0 );' +
       '\n\tvec3 lampN = inverseTransformDirection( normal, viewMatrix );' +
-      '\n\tfor ( int i = 0; i < 2; i ++ ) {' +
+      '\n\tfor ( int i = 0; i < 6; i ++ ) {' +
       '\n\t\tvec3 lv = lampPos[ i ] - vLampW; float r2 = max( dot( lv, lv ), 0.04 ); vec4 b = lampBox[ i ];' +
       '\n\t\tfloat inRoom = step( b.x, vLampW.x ) * step( vLampW.x, b.z ) * step( b.y, vLampW.z ) * step( vLampW.z, b.w );' +
       '\n\t\tirradiance += vec3( 1.0, 0.72, 0.46 ) * lampPow[ i ] * inRoom * ( max( dot( lampN, lv * inversesqrt( r2 ) ), 0.0 ) + 0.12 ) / r2;' +
       '\n\t}');
 }
 function updateLamps() {   // follow the pieces; strength fades in with the evening mix
-  (meta.lamps || []).slice(0, 2).forEach((l, i) => {
-    const m = movables.find((k) => k.id === l.move); if (!m) return;
-    if (m.gone || (m.custom && !m.lampAt)) { LAMPS.pow.value[i] = 0; return; }   // the piece with this lamp is away (studio.js)
-    const [lx, ly, lz] = m.lampAt || [l.pos[0] - m.origin[0], l.pos[1] - m.origin[1], l.pos[2]];
-    const [x, y] = rotXY(m, lx, ly);
-    LAMPS.pos.value[i].copy(P3(x, y, lz));
-    let r = roomAt(x, y)?.rect; if (!r) { LAMPS.pow.value[i] = 0; return; }
-    if (/Living|Kitchen/.test(roomAt(x, y).name))   // open plan: one space
+  const list = [], k = LM_MIX.value * LAMP_K / (4 * Math.PI);
+  if (k) for (const m of movables) {
+    if (m.gone || m.id === 'pendant') continue;   // the light of the lamp over the table is in the evening bake
+    const l = (meta.lamps || []).find((q) => q.move === m.id), at = m.custom ? m.lampAt : l && [l.pos[0] - m.origin[0], l.pos[1] - m.origin[1], l.pos[2]]; if (!at) continue;
+    const [x, y] = rotXY(m, at[0], at[1]), room = roomAt(x, y); if (!room) continue;
+    list.push({ x, y, z: at[2] + (m.z || 0), room, watts: !m.custom ? l.watts : m.top ? 12 : 38, far: Math.hypot(x - me.x, y - me.y) });
+  }
+  list.sort((a, b) => a.far - b.far);
+  for (let i = 0; i < LAMP_N; i++) {
+    const l = list[i]; LAMPS.pow.value[i] = l ? k * l.watts : 0; if (!l) continue;
+    LAMPS.pos.value[i].copy(P3(l.x, l.y, l.z));
+    let r = l.room.rect;
+    if (/Living|Kitchen/.test(l.room.name))   // open plan: one space
       r = meta.rooms.filter((q) => /Living|Kitchen/.test(q.name)).map((q) => q.rect)
         .reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[2]), Math.max(a[3], q[3])]);
     LAMPS.box.value[i].set(r[0] - 0.02, -r[3] - 0.02, r[2] + 0.02, -r[1] + 0.02);   // three x, z (z = -plan y)
-    LAMPS.pow.value[i] = LM_MIX.value * LAMP_K * l.watts / (4 * Math.PI);
-  });
+  }
+}
+const EVE_PIECE = new THREE.Color(0.94, 0.78, 0.6);
+function glowPiece(m) {   // the evening for a piece: warmer and darker, and its lamp shade brighter
+  const t = LM_MIX.value;
+  for (const { mat } of m.mats) {
+    const g = mat.userData.glow; if (g) { mat.emissiveIntensity = g[0] + (g[1] - g[0]) * t; continue; }
+    if (!mat.color) continue; const d = mat.userData.day ||= { c: mat.color.toArray(), e: mat.envMapIntensity || 0 };
+    mat.color.fromArray(d.c); mat.color.r *= 1 - t * (1 - EVE_PIECE.r); mat.color.g *= 1 - t * (1 - EVE_PIECE.g); mat.color.b *= 1 - t * (1 - EVE_PIECE.b); mat.envMapIntensity = d.e * (1 - 0.6 * t);
+  }
 }
 function loadEvening() {   // resolves true once every evening map is on its material (or there is no evening set)
   const set = meta.lightmaps?.sets?.evening;
@@ -576,7 +313,7 @@ async function setEvening(on) {
   const b = $('dn-btn');
   if (on) { b.textContent = 'Loading evening…'; if (!(await loadEvening())) { b.textContent = '☀ Day'; return; } }
   eveTarget = on ? 1 : 0;
-  b.setAttribute('aria-pressed', on); b.textContent = on ? '☾ Evening' : '☀ Day';
+  b.setAttribute('aria-pressed', on); b.textContent = on ? '☾ Evening' : '☀ Day'; hooks.changed?.('light');
 }
 function applyDayNight(t) {   // the real-time side: lights for doors, cats and furniture, the outside, LED glow
   scene.traverse((o) => {
@@ -589,7 +326,7 @@ function applyDayNight(t) {   // the real-time side: lights for doors, cats and 
   if (dayBg === null) dayBg = scene.backgroundIntensity;
   scene.backgroundIntensity = dayBg * (1 - 0.9 * t);
   for (const m of glowMats) m.emissiveIntensity = (m.userData.dayEI ??= m.emissiveIntensity) * (1 + t);
-  curtains.forEach(applyCurtain);
+  movables.forEach(glowPiece); curtains.forEach(applyCurtain);
 }
 // ---------- the shower curb is not in the bake (it comes and goes with the shower front), and on real-time light it
 // read grey next to the baked floor. It borrows the floor's light: each corner gets the floor's lightmap UV (TEXCOORD_1)
@@ -743,7 +480,7 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w < h ? 80 : 70;
+  camera.fov = hooks.fov || (w < h ? 80 : 70);
   camera.updateProjectionMatrix();
   drawPlanBase();
 }
@@ -815,14 +552,16 @@ async function boot() {
     goTo('living');
     $('load-msg').textContent = 'Arranging your design…';
     const ctx = { $, canvas, camera, renderer, scene, modelRoot, meta, me, hooks, movables, perches, cats, paintMeshes, LAYOUT_KEY, FLOOR_KEY,
-      fits, placeNode, refreshCollision, saveLayout, contactShadow, leavePerch, setMoveMode, setPainting, setFinishes, setFloor, pick, look, ndcOf,
+      fits, placeNode, glowPiece, owner, refreshCollision, saveLayout, contactShadow, leavePerch, setPainting, setFinishes, setFloor, pick, look, ndcOf, whatAt, toggleDoor, walkTo: goWalk, stopWalk, hit, goTo, roomKey, partsAt, turnPicked, leafSeg, pickPaint, get route() { return route; }, get doors() { return doors; },
+      ROOMS, PAINTS, evening: () => eveTarget > 0.5, setEvening, pet, EYE, paintHex: () => paintHex, painting: () => painting, sound: (on) => { if (on !== soundOn) $('sound-btn').click(); }, soundOn: () => soundOn,
       roomAt, floorAt, freeSpot, bounds, savedPaint, storePaint, restorePaint, clearPaint, paintRoom, picked: () => picked,
       setViewCamera: (c, cut) => { viewCam = c || camera; cutZ = cut; },
-      renderNow: () => { placeCamera(); hooks.frame?.(); renderer.render(scene, viewCam); } };
+      renderNow: () => { placeCamera(); hooks.frame?.(0); renderer.render(scene, viewCam); } };
     const views = setupViews(ctx);
     const studio = await setupStudio(ctx);
+    const ui = setupUI(ctx, studio, views);
     if (studio.at) [me.x, me.y, me.yaw, me.pitch] = studio.at;
-    if (location.hash === '#debug') Object.assign(window.__wt, { studio, views, me });
+    if (location.hash === '#debug') Object.assign(window.__wt, { studio, views, ui, me, keys, ctx });
     $('loader').hidden = true;
     requestAnimationFrame(loop);
   } catch (err) {
@@ -931,6 +670,7 @@ function setupModel(root, lightmaps = {}) {
       o.material.roughness = 0.62;
       o.material.color.setScalar(1.25);
     }
+    if (lm && /^Oak furniture/.test(n)) o.material.color.setRGB(0.95, 0.95, 1.06);   // a little less yellow, like the new oak furniture
     if (n === 'Oak floor') floorMats.push(o.material);
     if (n === 'Kitchen greige' && !frontMats.includes(o.material)) frontMats.push(o.material);
     if (n === 'Worktop stone' && !topMats.includes(o.material)) topMats.push(o.material);
@@ -978,6 +718,7 @@ function setupModel(root, lightmaps = {}) {
     return { ...c, curtain: true, meshes, c: 0, target: 0 };
   }).filter((c) => c.meshes.length);
   if (baked) lightCurtains(root, lightmaps);
+  for (const c of curtains) if (c.id === 'living') for (const m of c.meshes) { Object.assign(m.material, { transparent: true, opacity: 0.6 }); m.renderOrder = 3; }   // thin linen: you see the trees through it
   curtains.forEach(applyCurtain);
 
   // sun through the north windows, same direction as the Blender renders (already in the lightmaps when baked)
@@ -1021,7 +762,7 @@ function applyDoor(d) {
   if (d.type === 'slide') d.node.position.copy(P3(d.hinge[0] + d.dir[0] * d.angle, d.hinge[1] + d.dir[1] * d.angle));
   else d.node.rotation.y = d.angle;
 }
-const CURTAIN_GLOW = { living: 0.3, study: 0.25 };   // shut by day, daylight shines through the unlined linen; not the blackout
+const CURTAIN_GLOW = { living: 0.4, study: 0.25 };   // shut by day, daylight shines through the unlined linen; not the blackout
 function applyCurtain(cu) {   // eased, so the fabric starts and stops softly
   const s = cu.c * cu.c * (3 - 2 * cu.c), g = (CURTAIN_GLOW[cu.id] || 0) * s * (1 - LM_MIX.value);
   for (const m of cu.meshes) {
@@ -1039,8 +780,11 @@ function hit(x, y) {
     const cx = Math.max(x0, Math.min(x, x1)), cy = Math.max(y0, Math.min(y, y1));
     if ((x - cx) ** 2 + (y - cy) ** 2 < RADIUS * RADIUS) return true;
   }
-  for (const d of doors) if (segDist2(x, y, ...leafSeg(d)) < (RADIUS + 0.03) ** 2) return true;
+  if (!route) for (const d of doors) if (segDist2(x, y, ...leafSeg(d)) < (RADIUS + 0.03) ** 2) return true;   // on a route the doors open for you
   return false;
+}
+function blocked(x, y) {   // walls and furniture only
+  return colliders.some(([a, b, c, d]) => (x - Math.max(a, Math.min(x, c))) ** 2 + (y - Math.max(b, Math.min(y, d))) ** 2 < RADIUS * RADIUS);
 }
 
 // ---------- doors
@@ -1098,10 +842,9 @@ function nearestDoor() {   // the door (or the doorbell) you are facing and with
 function toggleDoor(d = nearestDoor()) {
   if (!d) return;
   if (d.bell) { ringBell(); return; }
-  if (d.curtain) { d.target = d.target ? 0 : 1; hideHint(); return; }
+  if (d.curtain) { d.target = d.target ? 0 : 1; return; }
   const open = !d.target;   // both panels of the sliding door move together
   for (const e of d.group ? doors.filter((e) => e.group === d.group) : [d]) e.target = open ? openValue(e) : 0;
-  hideHint();
 }
 let shownDoor;
 function updateDoorPrompt() {
@@ -1119,7 +862,7 @@ $('sound-btn').addEventListener('click', () => {
   soundOn = !soundOn;
   listener.setMasterVolume(soundOn ? 1 : 0);
   $('sound-btn').setAttribute('aria-pressed', soundOn);
-  $('sound-btn').textContent = soundOn ? 'Cat sounds on' : 'Cat sounds off';
+  hooks.changed?.('sound');
 });
 $('door-btn').addEventListener('click', () => { toggleDoor(); canvas.focus({ preventScroll: true }); });
 
@@ -1270,13 +1013,14 @@ function catSprite(kind) {
   return s;
 }
 
+const REAL_CATS = { ginger: 'Murphy', tabby: 'Riley' };   // the cat in the data file -> who it is
 function setupCats(root) {
   buildGrid();
   for (const def of meta.cats || []) {
     const get = (n) => root.getObjectByName(`Cat_${def.id}_${n}`);
-    const nodes = { sit: get('sit'), situp: get('situp'), sleep: get('sleep'), walk: get('walk') };
-    if (!nodes.sit || !nodes.walk) continue;
-    const legs = [0, 1, 2, 3].map((i) => get(`leg${i}`)), tail = get('tail');
+    for (const n of ['sit', 'situp', 'sleep', 'walk']) { const o = get(n); if (o) { o.visible = false; o.position.y = HIDE_Y; } }   // the cats of the model; cats.js makes the real ones
+    const body = buildCat(REAL_CATS[def.id] ? REAL_CATS[def.id].toLowerCase() : 'riley', def.pose === 'loaf'), { nodes, legs, tail } = body;
+    for (const n of new Set(Object.values(nodes))) scene.add(n);
     for (const p of def.perches || []) if (!perches.some((q) => q.id === p.id)) perches.push({ ...p, taken: null });
     const [px, py, pz, ph] = def.perch;
     let home = perches.find((p) => p.id === def.home);
@@ -1286,7 +1030,7 @@ function setupCats(root) {
     const purr = new THREE.PositionalAudio(listener);
     purr.setRefDistance(0.7); purr.setRolloffFactor(2.2); purr.setVolume(0);
     const ear = new THREE.Object3D(); ear.add(voice, purr); scene.add(ear);
-    const c = { ...def, nodes, legs, tail, voice, purr, ear, buffers: [], x: px, y: py, z: pz,
+    const c = { ...def, body, nodes, legs, tail, voice, purr, ear, buffers: [], x: px, y: py, z: pz,
       heading: (ph * Math.PI) / 180, state: 'perched', mode: 'sit', at: home, target: null, lastPerch: null, goal: 'wander',
       timer: def.id === 'tabby' ? rnd(4, 7) : rnd(10, 16), path: null, step: 0, phase: 0, walks: 0, meowTimer: rnd(12, 30),
       curiousIn: rnd(8, 25), followT: 0, replanT: 0, chaseFrom: [0, 0], purrT: 0, purrStopT: 0, heartT: 0,
@@ -1510,7 +1254,7 @@ function updateCats(dt) {
       if (Math.hypot(me.x - c.x, me.y - c.y) < 7 && !(c.state === 'perched' && c.mode === 'sleep')) meow(c);
       c.meowTimer = rnd(18, 45);
     }
-    stepCat(c, dt);
+    stepCat(c, dt); catDetail(c.body, camera.position.distanceTo(c.shown.position)); animateCat(c.body, c, me, catClock, dt);
     c.ear.position.set(c.x, c.z + 0.25, -c.y);
     updatePurr(c, dt);
     updateCatSprites(c);
@@ -1582,7 +1326,6 @@ function ringBell() {
   if (!bellNode) return false;
   if (soundOn && !bellVoice.isPlaying) loadBell().then((b) => { bellVoice.setBuffer(b); try { bellVoice.play(); } catch (_) {} }).catch(() => {});
   cats.forEach((c, i) => setTimeout(() => catHearsBell(c, i), 400 + i * 700 + rnd(0, 500)));
-  hideHint();
   return true;
 }
 function catHearsBell(c, i) {   // sleepers mostly get up; everyone else trots to the front door and looks at it
@@ -1630,7 +1373,7 @@ const centre0 = new THREE.Vector2(0, 0);   // screen centre (NDC): what you look
 const NAME_KEY = 'home-studio-cat-names';
 let catNames = {};
 try { catNames = JSON.parse(localStorage.getItem(NAME_KEY) || '{}') || {}; } catch (_) { catNames = {}; }
-const catName = (c) => catNames[c.id] || (c.id[0].toUpperCase() + c.id.slice(1));
+const catName = (c) => catNames[c.id] || REAL_CATS[c.id] || c.id;
 function drawTag(c) {
   const label = catName(c);
   const tex = spriteTex(256, 64, (g) => {
@@ -1671,7 +1414,6 @@ function catAt(ndc) {
 let naming = null;
 function askName(c) {
   naming = c;
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
   const f = $('cat-name'); f.hidden = false;
   $('cat-name-input').value = catName(c); $('cat-name-input').focus(); $('cat-name-input').select();
 }
@@ -1687,7 +1429,7 @@ function saveName(name) {
 $('cat-name').addEventListener('submit', (e) => { e.preventDefault(); saveName($('cat-name-input').value); });
 $('cat-name-cancel').addEventListener('click', () => { naming = null; $('cat-name').hidden = true; });
 canvas.addEventListener('contextmenu', (e) => {
-  const c = catAt(document.pointerLockElement === canvas ? centre0 : new THREE.Vector2(...ndcOf(e)));
+  const c = catAt(new THREE.Vector2(...ndcOf(e)));
   if (c) { e.preventDefault(); askName(c); }
 });
 
@@ -1777,9 +1519,7 @@ function setPainting(on) {
   painting = on; hooks.paint?.(on);
   $('paint-toggle').setAttribute('aria-pressed', on);
   canvas.classList.toggle('painting', on);
-  $('crosshair').hidden = !(on && document.pointerLockElement === canvas);
-  if (on && $('finishes-body').hidden) setFinishes(true, false);    // P with the panel closed: show the colours
-  hideHint();
+  hooks.changed?.('paint');
 }
 function pickPaint(hex, name) {
   paintHex = hex;
@@ -1832,22 +1572,13 @@ function roomKey(rect) { return rect && ROOMS.find((r) => r[2].includes(rect.nam
 
 function goTo(key) {
   const s = meta.spawn[key]; if (!s) return;
-  hooks.toWalk?.();
+  hooks.toWalk?.(); stopWalk();
   [me.x, me.y] = freeSpot(s[0], s[1]);
   me.yaw = (s[2] * Math.PI) / 180; me.pitch = -0.08;
   canvas.focus({ preventScroll: true });
 }
 
 function buildUI() {
-  const nav = $('rooms');
-  ROOMS.forEach(([key, label], i) => {
-    if (!meta.spawn[key]) return;
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.key = key;
-    b.innerHTML = `<span>${label}</span><kbd>${i + 1}</kbd>`;
-    b.addEventListener('click', () => goTo(key));
-    nav.append(b);
-  });
   const sel = $('tiles-select');
   for (const [key, t] of Object.entries(TILES)) {
     if (!meta.tiles?.[key]) continue;
@@ -2261,7 +1992,7 @@ function updateRoomLabel() {
     const area = rects.reduce((s, m) => s + dims(m)[0] * dims(m)[1], 0);
     $('room-dims').textContent = `${w.toFixed(2)} × ${l.toFixed(2)} m · ${area.toFixed(1)} m²`;
   } else $('room-dims').textContent = '';
-  document.querySelectorAll('#rooms button').forEach((b) => b.setAttribute('aria-current', b.dataset.key === key));
+  hooks.changed?.('room');
 }
 
 // ---------- floor plan
@@ -2282,7 +2013,6 @@ function drawPlanBase() {
   const s = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0));
   const ox = (w - (x1 - x0) * s) / 2, oy = (h - (y1 - y0) * s) / 2;
   pv = { dpr, s, X: (x) => ox + (x - x0) * s, Y: (y) => h - oy - (y - y0) * s, inv: (px, py) => [x0 + (px - ox) / s, y0 + (h - oy - py) / s] };
-  $('plan-scale').textContent = `1 m = ${Math.round(s)} px`;
 }
 function drawPlan() {
   if (!pv || !(pv.s > 0) || !plan.clientWidth) return;   // hidden plan: nothing to draw
@@ -2305,7 +2035,12 @@ function drawPlan() {
   }
   pctx.fillStyle = css('--wall');
   for (const [a, b, c, d] of meta.walls) pctx.fillRect(X(a), Y(d), Math.max(1, (c - a) * s), Math.max(1, (d - b) * s));
-  pctx.strokeStyle = css('--wall'); pctx.lineWidth = 1.5;   // door leaves at their current angle
+  for (const m of movables) {   // the furniture, rugs below the rest
+    if (m.gone) continue; if (m.id === 'pendant' || m.top) continue; const [a, b, c, d] = m.box; pctx.beginPath();
+    for (const [x, y] of [[a, b], [c, b], [c, d], [a, d]]) { const [u, v] = rotXY(m, x, y); pctx.lineTo(X(u), Y(v)); }
+    pctx.closePath(); pctx.fillStyle = css(m === picked ? '--green' : m.parts.length ? '--piece' : '--rug'); pctx.fill();
+  }
+  pctx.strokeStyle = css('--wall'); pctx.lineWidth = 1.2;   // door leaves at their current angle
   for (const d of doors) {
     const [ax, ay, ex, ey] = leafSeg(d);
     pctx.beginPath(); pctx.moveTo(X(ax), Y(ay)); pctx.lineTo(X(ex), Y(ey)); pctx.stroke();
@@ -2317,12 +2052,10 @@ function drawPlan() {
   pctx.globalAlpha = 1;
   pctx.beginPath(); pctx.arc(px, py, 4, 0, Math.PI * 2); pctx.fill();
 }
-plan.addEventListener('click', (e) => {
+plan.addEventListener('click', (e) => {   // walk to that place
   if (!pv) return;
-  const r = plan.getBoundingClientRect();
-  const [x, y] = pv.inv(e.clientX - r.left, e.clientY - r.top);
-  if (!roomAt(x, y)) return;
-  [me.x, me.y] = freeSpot(x, y);
+  const q = plan.getBoundingClientRect(), [x, y] = pv.inv(e.clientX - q.left, e.clientY - q.top);
+  if (roomAt(x, y)) goWalk(...freeSpot(x, y));
 });
 
 // ---------- move furniture (M): drag pieces across the floor, R or the wheel turns them 15°; saved like the paint.
@@ -2331,7 +2064,7 @@ plan.addEventListener('click', (e) => {
 const LAYOUT_KEY = 'home-studio-layout-v2',   // v2: walls moved to the measured plan; old layouts dropped
   TURN = Math.PI / 12;
 const movables = [];   // {id, label, node, origin, box, parts, h, x, y, rot, mats}
-let staticCols = null, staticCatCols = null, moveMode = false, picked = null, dragPiece = null, shadowTexture = null;
+let staticCols = null, staticCatCols = null, picked = null, dragPiece = null, shadowTexture = null;
 function contactShadowTex() {   // soft dark rounded rectangle on transparent, stretched under each piece
   const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d'); g.filter = 'blur(12px)'; g.fillStyle = 'rgba(0, 0, 0, 1)';
@@ -2350,13 +2083,22 @@ function contactShadow(m) {   // follows what stands on the floor
   s.renderOrder = 1; s.raycast = () => {}; m.node.add(s); m.shadow = s;
 }
 const rotXY = (m, lx, ly, x = m.x, y = m.y, r = m.rot) => [x + lx * Math.cos(r) - ly * Math.sin(r), y + lx * Math.sin(r) + ly * Math.cos(r)];
-function partsAt(m, x = m.x, y = m.y, r = m.rot) {   // world AABBs of the parts: [x0, y0, x1, y1, z0, z1, cat]
+function partsAt(m, x = m.x, y = m.y, r = m.rot) {   // the parts on the plan: [x0, y0, x1, y1, z0, z1, cat, the four turned corners]
+  const up = m.top ? surface(m, x, y)[0] : 0;
   return m.parts.map(([a, b, c, d, z0, z1, cat]) => {
     const pts = [[a, b], [c, b], [c, d], [a, d]].map(([lx, ly]) => rotXY(m, lx, ly, x, y, r));
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), z0, z1, cat];
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), z0 + up, z1 + up, up ? 0 : cat, pts];
   });
 }
+function touch(P, Q, slack) {   // do two turned rectangles overlap by more than `slack`? They are apart when one side separates them
+  for (const R of [P, Q]) for (const k of [0, 1]) {
+    const dx = R[k + 1][0] - R[k][0], dy = R[k + 1][1] - R[k][1], l = Math.hypot(dx, dy) || 1, on = (S) => S.map(([x, y]) => (x * dx + y * dy) / l), a = on(P), b = on(Q);
+    if (Math.max(...a) < Math.min(...b) + slack || Math.max(...b) < Math.min(...a) + slack) return false;
+  }
+  return true;
+}
+const STEPS = [[10, 4.42, 10.28, 4.74, 0.34], [10, 4.87, 10.28, 5.19, 0.74], [10, 5.32, 10.28, 5.64, 1.14], [10, 5.72, 10.28, 7.04, 1.79]];   // the cats' steps on the wall: low furniture fits below them
 const overlap = (p, q, s) => p[0] < q[2] - s && q[0] < p[2] - s && p[1] < q[3] - s && q[1] < p[3] - s;
 function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furniture, other pieces, doors and you
   const rects = meta.rooms.map((q) => q.rect);   // the solid parts must stay inside a room (leaves may brush a wall)
@@ -2366,7 +2108,7 @@ function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furni
   }
   const mine = partsAt(m, x, y, r);
   for (const p of mine) {
-    if (staticCols.some((q) => overlap(p, q, 0.025))) return 'wall/fixed furniture';
+    if (staticCols.some((q) => overlap(p, q, 0.025) && !STEPS.some((s) => overlap(q, s, 0) && p[5] < s[4]))) return 'wall/fixed furniture';
     const cx = Math.max(p[0], Math.min(me.x, p[2])), cy = Math.max(p[1], Math.min(me.y, p[3]));
     if (!hooks.ignoreMe && (me.x - cx) ** 2 + (me.y - cy) ** 2 < RADIUS * RADIUS) return 'you are standing there';
     for (const dd of doors) {
@@ -2378,15 +2120,20 @@ function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furni
     }
   }
   for (const o of movables) {
-    if (o === m) continue;
+    if (o === m || o.host === m) continue;   // what stands on this piece moves along
     for (const q of partsAt(o)) for (const p of mine)
-      if (overlap(p, q, 0.01) && p[4] < q[5] - 0.01 && q[4] < p[5] - 0.01) return 'other piece';
+      if (overlap(p, q, 0.01) && p[4] < q[5] - 0.01 && q[4] < p[5] - 0.01 && touch(p[7], q[7], 0.01)) return 'other piece';
   }
   return '';
 }
 const fits = (m, x, y, r) => !fitsWhy(m, x, y, r);
 function placeNode(m) {
-  m.node.position.set(m.x, 0, -m.y); m.node.rotation.set(0, m.rot, 0); m.node.updateMatrixWorld(true);
+  if (m.top) {
+    const [z, on] = surface(m, m.x, m.y); m.z = z; m.host = on;
+    if (on) { const c = Math.cos(on.rot), s = Math.sin(on.rot), dx = m.x - on.x, dy = m.y - on.y; m.seat = [dx * c + dy * s, dy * c - dx * s, m.rot - on.rot]; }   // its place on the piece below
+  } else m.z = 0;
+  m.node.position.set(m.x, m.z, -m.y); m.node.rotation.set(0, m.rot, 0); m.node.updateMatrixWorld(true);
+  for (const o of movables) if (o.host === m && o !== m) { [o.x, o.y] = rotXY(m, o.seat[0], o.seat[1]); o.rot = m.rot + o.seat[2]; placeNode(o); }
   for (const p of perches) if (p.mv === m) {   // perches on this piece (sofa, bed, cat tree...) travel with it
     p.pos = [...rotXY(m, p.local[0], p.local[1]), p.local[2]];
     p.floor = rotXY(m, p.localFloor[0], p.localFloor[1]);
@@ -2400,6 +2147,7 @@ function placeNode(m) {
   }
 }
 function refreshCollision() {   // the player, the door prompts and the cats' walking grid see the pieces where they are
+  for (const m of movables) if (m.top && m.z !== surface(m, m.x, m.y)[0]) placeNode(m);   // the piece below went away or changed
   const dyn = movables.flatMap((m) => partsAt(m));
   colliders = staticCols.concat(dyn.map((p) => p.slice(0, 4)));
   meta.cat_collision = staticCatCols.concat(dyn.filter((p) => p[6]).map((p) => p.slice(0, 4)));
@@ -2413,8 +2161,40 @@ function saveLayout() {
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(out)); } catch (_) {}
   hooks.save?.();
 }
+// Some loose things are part of the big fixed meshes: the lamp over the table and the rugs in the bedroom and the study.
+// Take the triangles inside a box out of the mesh and make a piece of them, lit in real time like the other furniture.
+const LOOSE = [
+  { id: 'pendant', label: 'Pendant lamp', origin: [8.423, 5.973], box: [-0.22, -0.22, 0.22, 0.22], h: 2.6, from: { 'Black metal': [1.4, 2.61], 'LED warm': [1.4, 1.6] } },
+  { id: 'rug_bedroom', label: 'Rug', origin: [1.98, 5.67], box: [-0.86, -1.2, 0.86, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
+  { id: 'rug_study', label: 'Rug', origin: [4.65, 6.59], box: [-0.6, -1.2, 0.6, 1.2], h: 0.02, from: { Rug: [0, 0.05] } }];
+function loosen(root) {
+  root.updateMatrixWorld(true);
+  for (const { from, ...d } of LOOSE) {
+    const node = new THREE.Group(), [ox, oy] = d.origin, v = new THREE.Vector3(), found = []; node.name = `Move_${d.id}`;
+    root.traverse((o) => { if (o.isMesh && from[o.material.name]) { let q = o; while (q && !/^(Move_|Door_|Opt_|Outside)/.test(q.name)) q = q.parent; if (!q) found.push(o); } });
+    for (const o of found) {
+      const g = o.geometry, p = g.attributes.position, ix = g.index, [z0, z1] = from[o.material.name], take = [], keep = []; if (!ix) continue;
+      const inside = (i) => { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x - ox) < d.box[2] + 0.03 && Math.abs(-v.z - oy) < d.box[3] + 0.03 && v.y > z0 && v.y < z1; };
+      for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; (t.every(inside) ? take : keep).push(...t); }
+      if (!take.length) continue;
+      const pos = [], nor = [], uv = [], n = new THREE.Vector3();
+      for (const i of take) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); pos.push(v.x - ox, v.y, v.z + oy); n.fromBufferAttribute(g.attributes.normal, i).transformDirection(o.matrixWorld); nor.push(n.x, n.y, n.z); uv.push(g.attributes.uv ? g.attributes.uv.getX(i) : 0, g.attributes.uv ? g.attributes.uv.getY(i) : 0); }
+      const q = new THREE.BufferGeometry(), m = o.material; for (const [k, a, c] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) q.setAttribute(k, new THREE.Float32BufferAttribute(a, c));
+      g.setIndex(keep);
+      node.add(new THREE.Mesh(q, new THREE.MeshStandardMaterial({ name: m.name, color: m.color, map: m.map, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, envMapIntensity: 0.32 })));
+    }
+    if (!node.children.length) continue;
+    root.add(node); meta.movables.push({ ...d, node: node.name, parts: [] });
+  }
+}
+const owner = (o, m) => Object.defineProperty(o.userData, 'movable', { value: m, configurable: true, writable: true });   // not enumerable: a copy of the mesh must not try to copy the piece
+function surface(m, x, y) {   // where a small piece (a lamp, a vase) stands: on the highest piece below it, or on the floor
+  let z = 0, on = null;
+  for (const o of movables) if (o !== m && !o.top && !o.gone) for (const p of partsAt(o)) if (x > p[0] && x < p[2] && y > p[1] && y < p[3] && p[5] > z && p[5] < 1.3) { z = p[5]; on = o; }
+  return [z, on];
+}
 function setupMovables(root) {   // before setupCats: the cats' first walking grid must see the furniture
-  staticCols = meta.collision; staticCatCols = meta.cat_collision || meta.collision;
+  staticCols = meta.collision; staticCatCols = meta.cat_collision || meta.collision; loosen(root);
   for (const d of meta.movables || []) {
     const node = root.getObjectByName(d.node); if (!node) continue;
     const m = { ...d, node, x: d.origin[0], y: d.origin[1], rot: 0, mats: [] };
@@ -2422,7 +2202,7 @@ function setupMovables(root) {   // before setupCats: the cats' first walking gr
       if (!o.isMesh) return;
       o.material = o.material.clone();   // own materials, so the selection tint only marks this piece
       m.mats.push({ mat: o.material, emissive: o.material.emissive ? o.material.emissive.clone() : null });
-      o.userData.movable = m;
+      owner(o, m);
     });
     contactShadow(m);
     movables.push(m);
@@ -2436,7 +2216,6 @@ function setupMovables(root) {   // before setupCats: the cats' first walking gr
     placeNode(m);
   }
   refreshCollision();
-  $('move-btn').hidden = false;
 }
 function attachPerches() {   // after setupCats: perches that stand on a piece ("on": id) move with it
   for (const p of perches) {
@@ -2454,22 +2233,12 @@ function pick(m) {
   if (picked) tint(picked, false);
   picked = m; if (m) tint(m, true);
   hooks.pick?.(m);
-  $('move-hint').textContent = m ? `${m.label} · drag it, R or wheel turns it` : 'Click a piece of furniture to move it';
 }
-function setMoveMode(on) {
-  moveMode = on; hooks.move?.(on);
-  if (on && painting) setPainting(false);
-  if (on && document.pointerLockElement === canvas) document.exitPointerLock();
-  if (!on) { pick(null); dragPiece = null; }
-  $('move-btn').setAttribute('aria-pressed', on); $('move-btn').textContent = on ? 'Done moving' : 'Move furniture';
-  $('move-hint').hidden = $('move-reset').hidden = !on;
-  if (on) pick(null);
-}
-function turnPicked(dir) {
-  if (!picked) return;
-  const r = picked.rot + dir * TURN;
-  if (!fits(picked, picked.x, picked.y, r)) return;
-  picked.rot = Math.atan2(Math.sin(r), Math.cos(r)); placeNode(picked); refreshCollision(); saveLayout();
+function turnPicked(dir, by = TURN) {
+  if (!picked) return false;
+  const r = picked.rot + dir * by;
+  if (!fits(picked, picked.x, picked.y, r)) return false;
+  picked.rot = Math.atan2(Math.sin(r), Math.cos(r)); placeNode(picked); refreshCollision(); saveLayout(); return true;
 }
 function resetLayout() {
   hooks.reset?.();
@@ -2481,75 +2250,142 @@ function floorAt(ndc) {   // plan point under the pointer
   moveRay.setFromCamera(new THREE.Vector2(...ndc), viewCam);
   return moveRay.ray.intersectPlane(floorPlane, floorHit) ? [floorHit.x, -floorHit.z] : null;
 }
-function pieceAt(ndc) {
+function whatAt(ndc) {   // the first thing under the pointer: { kind, piece, door, curtain, at: plan point }
   moveRay.setFromCamera(new THREE.Vector2(...ndc), viewCam); moveRay.far = hooks.overview ? 150 : 30;
-  const hits = moveRay.intersectObjects(modelRoot ? [modelRoot] : [], true);
-  for (const h of hits) {   // the first thing in the way counts: no picking a chair through a wall
-    if (!h.object.visible || h.point.y > cutZ) continue;
-    return h.object.userData.movable || null;
+  for (const h of moveRay.intersectObjects(modelRoot ? [modelRoot] : [], true)) {
+    if (!h.object.visible || h.point.y > cutZ || h.object.material?.name === 'shadow') continue;
+    const at = [h.point.x, -h.point.z], piece = h.object.userData.movable;
+    if (piece) return { kind: 'piece', piece, at, z: h.point.y };
+    const curtain = curtains.find((c) => c.meshes.includes(h.object)); if (curtain) return { kind: 'curtain', curtain, at };
+    for (let o = h.object; o; o = o.parent) { const door = doors.find((d) => d.node === o); if (door) return { kind: 'door', door, at }; }
+    return { kind: h.point.y < 0.06 ? 'floor' : 'other', at, z: h.point.y, distance: h.distance };
   }
   return null;
 }
 canvas.addEventListener('pointerdown', (e) => {   // capture phase: runs before the look / paint / pet handlers
-  if (!moveMode || painting) return;
-  const ndc = ndcOf(e), m = pieceAt(ndc), f = m && floorAt(ndc);
-  if (m && f) {
-    e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId);
-    pick(m); dragPiece = { m, id: e.pointerId, off: [m.x - f[0], m.y - f[1]] };
-    return;
-  }
-  pick(null);
-  if (e.pointerType === 'mouse') {   // empty spot: drag to look around, without grabbing the mouse
-    e.stopImmediatePropagation();
-    press = { x: e.clientX, y: e.clientY, t: performance.now(), locked: false }; drag = { x: e.clientX, y: e.clientY };
-  }
+  if (painting || hooks.hanging || (!picked && !hooks.overview) || e.button > 0) return;
+  const ndc = ndcOf(e), w = whatAt(ndc), m = w?.piece; if (!m || (m !== picked && !hooks.overview)) return;
+  const f = floorAt(ndc); if (!f) return;
+  e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true });
+  dragPiece = { m, id: e.pointerId, off: [m.x - f[0], m.y - f[1]], from: [e.clientX, e.clientY], moved: false };
 }, true);
 canvas.addEventListener('pointermove', (e) => {
   if (!dragPiece || e.pointerId !== dragPiece.id) return;
   e.stopImmediatePropagation();
-  const f = floorAt(ndcOf(e)), m = dragPiece.m; if (!f) return;
+  if (!dragPiece.moved && Math.hypot(e.clientX - dragPiece.from[0], e.clientY - dragPiece.from[1]) < 5) return;
+  const f = floorAt(ndcOf(e)), m = dragPiece.m; if (!f) return; dragPiece.moved = true;
   const tx = f[0] + dragPiece.off[0], ty = f[1] + dragPiece.off[1];
   // slide along whatever blocks it: try the full move, then each axis on its own
   for (const [x, y] of [[tx, ty], [tx, m.y], [m.x, ty]]) if (fits(m, x, y, m.rot)) { m.x = x; m.y = y; placeNode(m); break; }
 }, true);
 const endDrag = (e) => {
   if (!dragPiece || e.pointerId !== dragPiece.id) return;
-  e.stopImmediatePropagation(); dragPiece = null; refreshCollision(); saveLayout();
+  e.stopImmediatePropagation(); const { m, moved } = dragPiece; dragPiece = null;
+  if (moved) { refreshCollision(); saveLayout(); if (picked === m) hooks.pick?.(m); } else pick(m);
 };
 canvas.addEventListener('pointerup', endDrag, true);
 canvas.addEventListener('pointercancel', endDrag, true);
-canvas.addEventListener('wheel', (e) => { if (moveMode && picked) { e.preventDefault(); turnPicked(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
-addEventListener('keydown', (e) => {
-  if (e.target.matches && e.target.matches('input, select')) return;
-  if (e.code === 'KeyM' && !e.repeat && movables.length) setMoveMode(!moveMode);
-  if (e.code === 'KeyR' && moveMode && !e.repeat) turnPicked(e.shiftKey ? -1 : 1);
-  if (e.code === 'Escape' && moveMode) setMoveMode(false);
-});
-$('move-btn').addEventListener('click', () => { setMoveMode(!moveMode); canvas.focus({ preventScroll: true }); });
-$('dn-btn').addEventListener('click', () => { setEvening(!eveTarget); canvas.focus({ preventScroll: true }); });
-$('move-reset').addEventListener('click', () => { resetLayout(); canvas.focus({ preventScroll: true }); });
+$('dn-btn').addEventListener('click', () => setEvening(!eveTarget));
 
 // ---------- input
-const keys = new Set();
+// The browser does not report the release of a key when a menu, a dialog or another window takes it. So every place where
+// that can happen clears the keys; a key that is really held comes back by its own repeat.
+const keys = new Set(), WALK_KEYS = /^(Key[WASDE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/;
+const typing = (t) => !!t?.matches?.('input:not([type="range"]):not([type="checkbox"]), select, textarea');
 addEventListener('keydown', (e) => {
-  if (e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
-  if (e.target.matches && e.target.matches('input, select')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) { keys.clear(); return; }
+  if (!WALK_KEYS.test(e.code) || (e.target.matches?.('input[type="range"]') && /^Arrow/.test(e.code))) return;
+  if (e.code === 'KeyE') { if (!e.repeat) toggleDoor(); return; }
   keys.add(e.code);
-  const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= ROOMS.length) goTo(ROOMS[n - 1][0]);
-  if (e.code === 'KeyE' && !e.repeat) toggleDoor();
-  if (e.code === 'KeyP' && !e.repeat) setPainting(!painting);
-  if (e.code === 'KeyL' && !e.repeat && !$('dn-btn').hidden) setEvening(!eveTarget);
-  if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+  if (/^Arrow/.test(e.code)) e.preventDefault();
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', (e) => { keys.delete(e.code); if (e.key === 'Meta') keys.clear(); });
+for (const type of ['blur', 'contextmenu', 'dragstart', 'resize']) addEventListener(type, () => keys.clear());
+document.addEventListener('visibilitychange', () => keys.clear());
+addEventListener('pointerdown', (e) => { if (e.target !== canvas) keys.clear(); }, true);
+addEventListener('focusin', (e) => { if (e.target !== canvas) keys.clear(); });
 
 function look(dx, dy, k = 0.0025) {
   if (hooks.look?.(dx, dy)) return;
-  me.yaw -= dx * k;
+  me.yaw -= dx * k; looked = performance.now();
   me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - dy * k));
-  hideHint();
+}
+
+// ---------- click to walk: the shortest way round the walls and the furniture. Doors on the way open by themselves
+let route = null, looked = -1e9;   // route: { path, i }; looked = when you last turned the view yourself
+const G = 0.07;
+function walkGrid() {
+  const [x0, y0, x1, y1] = bounds(), nx = Math.ceil((x1 - x0) / G), ny = Math.ceil((y1 - y0) / G), free = new Uint8Array(nx * ny).fill(1), q = RADIUS + 0.005;
+  for (const [a, b, c, d] of colliders) for (let j = Math.max(0, Math.floor((b - q - y0) / G)); j < Math.min(ny, (d + q - y0) / G); j++) for (let i = Math.max(0, Math.floor((a - q - x0) / G)); i < Math.min(nx, (c + q - x0) / G); i++) {
+    const x = x0 + (i + 0.5) * G, y = y0 + (j + 0.5) * G, u = Math.max(a, Math.min(x, c)) - x, v = Math.max(b, Math.min(y, d)) - y;
+    if (u * u + v * v < q * q) free[j * nx + i] = 0;
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (free[j * nx + i] && !roomAt(x0 + (i + 0.5) * G, y0 + (j + 0.5) * G) && !doors.some((d) => Math.hypot(d.hinge[0] - x0 - i * G, d.hinge[1] - y0 - j * G) < 1.3)) free[j * nx + i] = 0;   // no way round the outside
+  return { x0, y0, nx, ny, free };
+}
+const clearLine = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.04); for (let i = 0; i <= n; i++) if (blocked(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; };
+function goWalk(x, y) {
+  const g = walkGrid(), cell = (px, py) => {   // the free cell nearest to a point
+    const ci = Math.floor((px - g.x0) / G), cj = Math.floor((py - g.y0) / G); let best = -1, far = 1e9;
+    for (let j = cj - 14; j <= cj + 14; j++) for (let i = ci - 14; i <= ci + 14; i++) if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.free[j * g.nx + i]) { const d = (i - ci) ** 2 + (j - cj) ** 2; if (d < far) { far = d; best = j * g.nx + i; } }
+    return best;
+  };
+  const from = cell(me.x, me.y), to = cell(x, y); if (from < 0 || to < 0) return false;
+  const cost = new Float32Array(g.free.length).fill(Infinity), prev = new Int32Array(g.free.length).fill(-1), heap = [[0, from]], ti = to % g.nx, tj = (to / g.nx) | 0;
+  const push = (e) => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
+  const pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
+  cost[from] = 0;
+  while (heap.length) {
+    const [, k] = pop(); if (k === to) break; const i = k % g.nx, j = (k / g.nx) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const a = i + di, b = j + dj, n = b * g.nx + a; if ((!di && !dj) || a < 0 || b < 0 || a >= g.nx || b >= g.ny || !g.free[n]) continue;
+      if (di && dj && (!g.free[j * g.nx + a] || !g.free[b * g.nx + i])) continue;
+      const c = cost[k] + (di && dj ? 1.4142 : 1); if (c < cost[n] - 1e-4) { cost[n] = c; prev[n] = k; push([c + Math.hypot(a - ti, b - tj), n]); }
+    }
+  }
+  if (prev[to] < 0 && to !== from) return false;
+  const all = []; for (let k = to; k >= 0; k = prev[k]) all.unshift([g.x0 + (k % g.nx + 0.5) * G, g.y0 + (((k / g.nx) | 0) + 0.5) * G]);
+  if (!blocked(x, y) && Math.hypot(all.at(-1)[0] - x, all.at(-1)[1] - y) < 0.2) all.push([x, y]);
+  const path = [[me.x, me.y]]; let i = 0;   // pull the string tight
+  while (i < all.length - 1) { let j = all.length - 1; while (j > i + 1 && !clearLine(path.at(-1), all[j])) j--; path.push(all[j]); i = j; }
+  if (path.length < 2) path.push(all[0]);
+  route = { path, i: 1, stuck: 0 }; looked = -1e9; return true;
+}
+function stopWalk() { if (!route) return; route = null; if (hit(me.x, me.y)) [me.x, me.y] = freeSpot(me.x, me.y); }
+function crosses(p, q, a, b) { const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return s(p, q, a) * s(p, q, b) < 0 && s(a, b, p) * s(a, b, q) < 0; }
+function openAhead() {   // open a closed door that the next metres of the route pass
+  for (const d of doors) {
+    if (d.target || Math.abs(d.angle) > 0.05) continue;
+    const [ax, ay, bx, by] = leafSeg(d); let from = [me.x, me.y];
+    for (let i = route.i; i < Math.min(route.path.length, route.i + 2); i++) { if (crosses(from, route.path[i], [ax, ay], [bx, by]) && segDist2(me.x, me.y, ax, ay, bx, by) < 1.7) { toggleDoor(d); break; } from = route.path[i]; }
+  }
+}
+const vel = { x: 0, y: 0 };   // the speed on the plan, eased, so that walking starts and stops softly
+function movePlayer(dt) {
+  let f = 0, r = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
+  if (keys.has('KeyD')) r += 1;
+  if (keys.has('KeyA')) r -= 1;
+  if (keys.has('ArrowLeft')) { me.yaw += 1.9 * dt; looked = performance.now(); }
+  if (keys.has('ArrowRight')) { me.yaw -= 1.9 * dt; looked = performance.now(); }
+  if (joy) { f -= joy.my; r += joy.mx; }
+  const fast = keys.has('ShiftLeft') || keys.has('ShiftRight'), len = Math.hypot(f, r); let tx = 0, ty = 0;
+  if (len > 0.05) {
+    if (route) stopWalk();
+    const k = (fast ? RUN : WALK) / Math.max(1, len), cy = Math.cos(me.yaw), sy = Math.sin(me.yaw); tx = (cy * f + sy * r) * k; ty = (sy * f - cy * r) * k;
+  } else if (route) {
+    openAhead();
+    const [px, py] = route.path[route.i], d = Math.hypot(px - me.x, py - me.y), last = route.i === route.path.length - 1, v = Math.min(fast ? RUN : 1.9, last ? 0.35 + d * 3 : 9);
+    if (d < (last ? 0.04 : 0.12)) { if (last) { stopWalk(); } else route.i++; } else { tx = ((px - me.x) / d) * v; ty = ((py - me.y) / d) * v; }
+    if (route && d > 0.35 && performance.now() - looked > 1500 && !hooks.overview) {   // look where you go, unless you turned the view yourself
+      let turn = Math.atan2(py - me.y, px - me.x) - me.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); me.yaw += Math.sign(turn) * Math.min(Math.abs(turn) * 3.2, 2.4) * dt; me.pitch += (-0.06 - me.pitch) * Math.min(1, dt * 1.5);
+    }
+  }
+  const ease = 1 - Math.exp(-dt * 11); vel.x += (tx - vel.x) * ease; vel.y += (ty - vel.y) * ease;
+  const x = me.x, y = me.y; if (Math.hypot(vel.x, vel.y) > 0.01) step(vel.x * dt, vel.y * dt);
+  me.vx = (me.x - x) / dt; me.vy = (me.y - y) / dt;
+  if (route && Math.hypot(me.vx, me.vy) < 0.05) { if ((route.stuck += dt) > 0.8) stopWalk(); } else if (route) route.stuck = 0;
 }
 let drag = null, joy = null, lookTouch = null;
 const joyEl = $('joy');
@@ -2559,18 +2395,11 @@ function ndcOf(e) {
   return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1];
 }
 canvas.addEventListener('pointerdown', (e) => {
-  press = { x: e.clientX, y: e.clientY, t: performance.now(), locked: document.pointerLockElement === canvas };
-  if (e.pointerType === 'mouse') {
-    drag = { x: e.clientX, y: e.clientY };
-    if (painting && document.pointerLockElement === canvas) { paintAt(0, 0); return; }   // paint at the crosshair
-    if (painting || hooks.overview) return;   // paint mode without mouse lock: click paints, drag looks
-    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
-    }
-    return;
-  }
+  canvas.focus({ preventScroll: true });
+  press = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
   canvas.setPointerCapture(e.pointerId);
-  if (e.clientX < innerWidth * 0.45 && !joy && !hooks.overview) {
+  if (e.pointerType === 'mouse') { if (e.button === 0) drag = { x: e.clientX, y: e.clientY }; return; }
+  if (e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.4 && !joy && !hooks.overview) {
     joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, mx: 0, my: 0 };
     joyEl.hidden = false; joyEl.style.left = `${e.clientX}px`; joyEl.style.top = `${e.clientY}px`;
     joyEl.firstElementChild.style.transform = '';
@@ -2578,8 +2407,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') {
-    if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
-    else if (drag && e.buttons) { look(e.clientX - drag.x, e.clientY - drag.y, 0.004); drag = { x: e.clientX, y: e.clientY }; }
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press.moved = true;
+    if (drag && e.buttons && press?.moved) { look(e.clientX - drag.x, e.clientY - drag.y, 0.004); drag = { x: e.clientX, y: e.clientY }; }
     return;
   }
   if (joy && e.pointerId === joy.id) {
@@ -2588,66 +2417,39 @@ canvas.addEventListener('pointermove', (e) => {
     if (len > max) { dx *= max / len; dy *= max / len; }
     joy.mx = dx / max; joy.my = dy / max;
     joyEl.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
-    hideHint();
   } else if (lookTouch && e.pointerId === lookTouch.id) {
     look(e.clientX - lookTouch.x, e.clientY - lookTouch.y, 0.005);
     lookTouch.x = e.clientX; lookTouch.y = e.clientY;
   }
 });
 const endPointer = (e) => {
-  const tap = press && e.type === 'pointerup' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
-              performance.now() - press.t < 400;
-  const wasLocked = press && press.locked;
+  const tap = press && !press.moved && e.type === 'pointerup' && e.button === 0 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7 && performance.now() - press.t < 600;
   press = null;
-  if (!painting && tap) { const n = wasLocked ? [0, 0] : ndcOf(e); (!moveMode && hooks.tap?.(n)) || ringAt(...n) || petCat(...n); }
-  if (painting && tap && document.pointerLockElement !== canvas && !(joy && e.pointerId === joy.id)) paintAt(...ndcOf(e));
+  if (tap && !(joy && (joy.mx || joy.my))) { const n = ndcOf(e); if (painting) paintAt(...n); else ringAt(...n) || petCat(...n) || hooks.tap?.(n); }
   if (e.pointerType === 'mouse') { drag = null; return; }
   if (joy && e.pointerId === joy.id) { joy = null; joyEl.hidden = true; }
   if (lookTouch && e.pointerId === lookTouch.id) lookTouch = null;
 };
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
-document.addEventListener('pointerlockchange', () => {
-  canvas.classList.toggle('locked', document.pointerLockElement === canvas);
-  $('crosshair').hidden = !(painting && document.pointerLockElement === canvas);
-});
-
-let hintTimer = setTimeout(hideHint, 12000);
-function hideHint() { $('hint').classList.add('gone'); clearTimeout(hintTimer); }
-if (touchFirst) $('hint').hidden = true;
-
 // ---------- loop
 function placeCamera() {
   camera.position.copy(P3(me.x, me.y, EYE));
   camera.rotation.set(me.pitch, me.yaw - Math.PI / 2, 0);
+  hooks.camera?.();
 }
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
   if (hooks.frozen) { requestAnimationFrame(loop); return; }   // a comparison is on screen (studio.js)
-  let f = 0, r = 0;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
-  if (keys.has('KeyD')) r += 1;
-  if (keys.has('KeyA')) r -= 1;
-  if (keys.has('ArrowLeft')) me.yaw += 1.8 * dt;
-  if (keys.has('ArrowRight')) me.yaw -= 1.8 * dt;
-  if (joy) { f -= joy.my; r += joy.mx; }
-  const len = Math.hypot(f, r);
-  if (len > 0.05) {
-    if (len > 1) { f /= len; r /= len; }
-    const v = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK) * dt;
-    const cy = Math.cos(me.yaw), sy = Math.sin(me.yaw);
-    step((cy * f + sy * r) * v, (sy * f - cy * r) * v);
-    if (keys.size) hideHint();
-  }
+  movePlayer(dt);
   for (const d of doors) {   // move doors towards their target (swing: rad, slide: m)
     const diff = d.target - d.angle;
     if (Math.abs(diff) > 1e-4) {
       const before = d.angle;
       d.angle += Math.sign(diff) * Math.min(Math.abs(diff), (d.type === 'slide' ? 1.1 : 2.6) * dt);
       applyDoor(d);
-      if (hit(me.x, me.y)) { d.angle = before; applyDoor(d); d.target = before; }   // don't move through me
+      if (!route && hit(me.x, me.y)) { d.angle = before; applyDoor(d); d.target = before; }   // don't move through me
       d.moved = true;
     } else if (d.moved) { d.moved = false; if (grid) buildGrid(); }   // cats can pass (or not) once it stops
   }
@@ -2663,7 +2465,7 @@ function loop(now) {
   drawPlan();
   updateExposure(dt);
   updateMirrors();
-  hooks.frame?.();
+  hooks.frame?.(dt);
   renderer.render(scene, viewCam);
   requestAnimationFrame(loop);
 }
@@ -2683,7 +2485,7 @@ if (location.hash === '#debug') Object.defineProperties(window.__wt, {   // (Obj
 if (location.hash === '#debug') Object.defineProperties(window.__wt, {   // move-furniture test helpers (getters stay live)
   movables: { get: () => movables.map((m) => ({ id: m.id, x: +m.x.toFixed(3), y: +m.y.toFixed(3), rot: Math.round((m.rot * 180) / Math.PI),
     fits: fits(m, m.x, m.y, m.rot), why: fitsWhy(m, m.x, m.y, m.rot) })) },
-  setMoveMode: { value: setMoveMode }, resetLayout: { value: resetLayout }, picked: { get: () => picked && picked.id },
+  resetLayout: { value: resetLayout }, picked: { get: () => picked && picked.id },
   fitsWhy: { value: (id, x, y, rotDeg = null) => { const m = movables.find((k) => k.id === id); return m ? fitsWhy(m, x, y, rotDeg == null ? m.rot : (rotDeg * Math.PI) / 180) : null; } },
   movePiece: { value: (id, x, y, rotDeg = null) => {   // like a drag: refused (false) when it would collide
     const m = movables.find((k) => k.id === id); if (!m) return null;
