@@ -6,6 +6,7 @@ To be merged into `HANDOVER.md` when that exists. Nothing here is built yet. "Ad
 | --- | --- | --- |
 | 1 | Study: more light, indirect only: one light in each corner, no overhead light, no desk lamp | Studio |
 | 1b | Bedroom: the user's own lamp, IKEA JAKOBSBYN smoked glass with a spiral bulb | Model or studio |
+| 1c | Living room: the user's own floor lamp, IKEA NYMÖ / SKAFTET black and brass, next to the sofa (place is advice) | Studio |
 | 2 | Living room: curtains less see-through | Studio |
 | 3 | Balcony: no tiles, wooden decking like IKEA RUNNEN acacia; a real bench | Blender model, bench in the studio |
 | 4 | Dining table feels a bit crowded | Studio |
@@ -19,19 +20,33 @@ preview, approval, one full bake, then "A new model from Blender" in the README.
 ## 1. Study light
 - Decided (user, 2026-12-16): indirect light only, **no overhead light**, one light in each corner. The desk lamp goes.
 - Now: `add_home_lamp4` (desk lamp, right of the screens) is the only lamp you see. In the evening the rest of the room stays dark.
-- Advice for the corners (room 2.82 x 4.38 m, all lamps shine up or at the wall, warm and dimmable, on one switch):
-  - Door side, desk wall: on top of the bookcase (200 cm high).
-  - Door side, wardrobe: an LED strip on top of the wardrobe. It is 240 cm high, so only 20 cm below the ceiling: a lamp does not fit well.
-  - Window side, desk wall: a slim floor uplighter in the 80 cm between the desk and the window.
-  - Window side, cat tree: a floor uplighter with a heavy foot and an LED bulb, because the cats jump here. Keep both floor lamps
-    off the curtains.
+- Lamps for the corners (IKEA, chosen with the user on 2026-12-16; prices of that day). Positions are plan metres, tried in a preview:
+  - Window side, desk wall: TÅGARP uplight, black with a white bowl, 180 cm, foot 21 cm, EUR 9.99, at (3.36, 7.98).
+  - Window side, cat tree: a second TÅGARP at (5.88, 7.20), between the cat tree and the opening to the living room. Behind the cat
+    tree there is no room: the cats' steps and the curtain are there. The lamp is light (2.6 kg packed), so keep the jump route free.
+  - Door side, desk wall: BÖJA table lamp, woven bamboo, 40 cm, EUR 34.99, on top of the bookcase at (3.35, 4.62). Same look as the dining lamp.
+  - Door side, wardrobe: ORMANÄS LED strip, 4 m, EUR 29.99, on top, a little back from the edge. Buy this last: reviews are mixed
+    (3.5 of 5, pairing and dimming) and the page says "last chance".
+  - Bulbs: KAJPLATS E27 1521 lumen (EUR 12.99, wireless dimming) with a BILRESA remote.
 - Optional: the inverted lamp behind the left monitor (the user's first idea), as a glow behind the screens.
-- Build: an "uplight" floor lamp and a small one for on top of furniture in `catalog.js` / `furniture.js`, with `b.lamp` so that they
-  give light in the evening. Check the evening view.
+- Build: new variants `tagarp`, `boja` (and `nymo`, see 1c). Two changes are needed in `index.html`: pieces can only stand on something lower than
+  1.3 m (`p[5] < 1.3`), the bookcase is 2.0 m; and the lamp shader lights all sides, so an uplight needs its own term: light on the
+  ceiling above the lamp, and a soft bounce from there.
+- The baked light still has a soft ceiling light in the middle of the study (`SPOTS` in `apartment.py`), without a lamp. Take it out with
+  the next bake, otherwise the evening looks brighter than these four lamps.
+- https://www.ikea.com/nl/nl/p/tagarp-staande-uplight-zwart-wit-20404095/
+- https://www.ikea.com/nl/nl/p/boja-tafellamp-bamboe-handgemaakt-60152279/
+- https://www.ikea.com/nl/nl/p/ormanas-led-strip-smart-draadloos-dimbaar-gekleurd-en-wit-spectrum-40497395/
 
 ## 1b. Bedroom lamp
 - The user has the IKEA JAKOBSBYN in smoked glass with a spiral bulb: a round glass globe, 30 cm wide, 25 cm high. It replaces the
   paper globe in the model (`Paper lantern` in `apartment.py`). The bulb must be visible through the glass.
+
+## 1c. Living-room floor lamp
+- The user has the IKEA NYMÖ / SKAFTET floor lamp: black perforated shade with a brass inside, brass foot, 163 cm high, shade 44 cm, foot 29 cm.
+- Advice: next to the sofa at (10.02, 9.38), in place of the linen floor lamp (`floor_lamp`). It repeats the black frames and gives a pattern on the
+  green wall. It also fits in the study between the desk and the window, but its shade also throws light down, next to the screens.
+- https://www.ikea.com/nl/nl/p/nymo-skaftet-staande-lamp-zwart-messing-messing-s39319686/
 
 ## 2. Living-room curtains
 - `index.html`, `opacity: 0.6` at `c.id === 'living'`. Tried 0.88: the window is almost gone. Advice: about 0.8, so you see light
