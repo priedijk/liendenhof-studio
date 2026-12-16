@@ -526,7 +526,7 @@ export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven b
 }
 
 // ---------- the desk with a drawer unit
-export function deskAlex(b, hex, { w = 2.0, d = 0.8 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
+export function deskAlex(b, hex, { w = 2.4, d = 0.8 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
   const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = y0 + 0.01, Y1 = y0 + 0.59, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
   b.box(-w / 2, y0, 0.7, w / 2, d / 2, h, wood(hex, true), { r: 0.006 });
   b.box(X0, Y0 + 0.004, 0.02, X0 + 0.014, Y1, 0.7, white, { solid: false }); b.box(X1 - 0.014, Y0 + 0.004, 0.02, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.687, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.015, X1, Y1, 0.03, white, { solid: false }); b.box(X0 + 0.014, Y0 + 0.03, 0.03, X1 - 0.014, Y1, 0.687, dark, { solid: false }); b.solid(X0, Y0, 0, X1, Y1, 0.7);
@@ -564,15 +564,15 @@ export function pcTower(b, hex) {   // a Lian Li Lancool 216: 23.5 cm wide, 48 c
   b.box(X - 0.008, -Y, 0.013, X, Y, h, m, o); b.box(-X, -Y, h - 0.012, X - 0.008, Y, h, m, o); b.box(-X, -Y, 0.013, X - 0.008, Y, 0.028, m, o); b.box(-X, Y - 0.01, 0.028, X - 0.008, Y, h - 0.012, m, o); b.box(-X + 0.004, -Y + 0.05, 0.028, X - 0.01, Y - 0.012, 0.125, m, o);
   for (const [a, c] of [[-X, -X + 0.014], [X - 0.022, X - 0.008]]) b.box(a, -Y, 0.028, c, -Y + 0.02, h - 0.012, m, o); b.box(-X + 0.014, -Y, h - 0.034, X - 0.022, -Y + 0.02, h - 0.012, m, o); b.box(-X + 0.014, -Y, 0.028, X - 0.022, -Y + 0.02, 0.06, m, o); b.box(-X, -Y + 0.02, 0.028, -X + 0.006, -Y + 0.055, h - 0.012, m, o);
   for (let i = 0; i < 7; i++) b.box(-X + 0.02, -Y + 0.07 + i * 0.05, h - 0.001, X - 0.02, -Y + 0.1 + i * 0.05, h + 0.0005, dark, { ...o, r: 0.0005 });
-  const fan = (x, y, z, r, across) => {   // across = its axis runs front to back
-    const t = b.mesh(new THREE.TorusGeometry(r * 0.94, 0.0042, 8, 48), light, x, y, z), hub = b.mesh(new THREE.CylinderGeometry(r * 0.26, r * 0.26, 0.014, 24), dark, x, y, z); if (across) hub.rotation.x = Math.PI / 2; else { t.rotation.y = Math.PI / 2; hub.rotation.z = Math.PI / 2; }
-    for (let i = 0; i < 7; i++) { const g = new THREE.PlaneGeometry(r * 0.62, r * 0.42); g.translate(r * 0.56, 0, 0); g.rotateX(0.6); g.rotateZ((i * tau) / 7); if (!across) g.rotateY(Math.PI / 2); b.mesh(g, std({ color: '#2c2a36', roughness: 0.5, side: THREE.DoubleSide, emissive: '#9a78ea', emissiveIntensity: 0.4 }), x, y, z); }
+  const fan = (x, y, z, r, across, lit = true) => {   // across = its axis runs front to back
+    const t = b.mesh(new THREE.TorusGeometry(r * 0.94, 0.0042, 8, 48), lit ? light : dark, x, y, z), hub = b.mesh(new THREE.CylinderGeometry(r * 0.26, r * 0.26, 0.014, 24), dark, x, y, z); if (across) hub.rotation.x = Math.PI / 2; else { t.rotation.y = Math.PI / 2; hub.rotation.z = Math.PI / 2; }
+    for (let i = 0; i < 7; i++) { const g = new THREE.PlaneGeometry(r * 0.62, r * 0.42); g.translate(r * 0.56, 0, 0); g.rotateX(0.6); g.rotateZ((i * tau) / 7); if (!across) g.rotateY(Math.PI / 2); b.mesh(g, std({ color: '#2c2a36', roughness: 0.5, side: THREE.DoubleSide, emissive: '#9a78ea', emissiveIntensity: lit ? 0.4 : 0 }), x, y, z); }
   };
-  fan(-0.004, -Y + 0.032, 0.152, 0.08, true); fan(-0.004, -Y + 0.032, 0.345, 0.08, true); fan(0.0, Y - 0.028, 0.39, 0.066, true);
+  fan(-0.004, -Y + 0.032, 0.152, 0.08, true); fan(-0.004, -Y + 0.032, 0.345, 0.08, true); fan(0.0, Y - 0.028, 0.39, 0.066, true, false);
   b.mesh(new THREE.PlaneGeometry(w - 0.036, h - 0.1), std({ color: '#0c0c0e', roughness: 0.7, transparent: true, opacity: 0.62, depthWrite: false }), -0.004, -Y + 0.004, 0.258).renderOrder = 2;
-  b.box(0.086, -0.12, 0.14, 0.094, 0.19, 0.45, plain('#1c1d22', 0.6), o); b.box(-0.03, -0.12, 0.2, 0.084, 0.18, 0.247, plain('#26272b', 0.45), o); b.box(-0.033, -0.1, 0.22, -0.03, 0.12, 0.226, light, { ...o, r: 0.001 });   // the mainboard and the graphics card
-  b.lathe([[0, 0], [0.036, 0], [0.036, 0.04], [0, 0.04]], dark, 0, 0, { solid: false }).position.set(0, 0, 0); const cool = b.group.children[b.group.children.length - 1]; cool.rotation.z = Math.PI / 2; cool.position.set(0.085, 0.355, -0.07); const ring = b.mesh(new THREE.TorusGeometry(0.03, 0.003, 8, 36), light, 0.043, 0.07, 0.355); ring.rotation.y = Math.PI / 2;
-  for (let i = 0; i < 4; i++) { b.box(0.048, -0.03 + i * 0.011, 0.29, 0.086, -0.025 + i * 0.011, 0.425, plain('#2a2a30', 0.5), o); b.box(0.045, -0.03 + i * 0.011, 0.29, 0.048, -0.025 + i * 0.011, 0.425, light, { ...o, r: 0.001 }); }
+  b.box(0.086, -0.12, 0.14, 0.094, 0.19, 0.45, plain('#1c1d22', 0.6), o); b.box(-0.03, -0.12, 0.2, 0.084, 0.18, 0.247, plain('#26272b', 0.45), o);   // the mainboard and the graphics card; no light inside
+  b.lathe([[0, 0], [0.036, 0], [0.036, 0.04], [0, 0.04]], dark, 0, 0, { solid: false }).position.set(0, 0, 0); const cool = b.group.children[b.group.children.length - 1]; cool.rotation.z = Math.PI / 2; cool.position.set(0.085, 0.355, -0.07);
+  for (let i = 0; i < 4; i++) { b.box(0.048, -0.03 + i * 0.011, 0.29, 0.086, -0.025 + i * 0.011, 0.425, plain('#2a2a30', 0.5), o); }
   const glass = b.mesh(new THREE.PlaneGeometry(d - 0.06, h - 0.042), std({ color: '#15151a', roughness: 0.08, envMapIntensity: 0.9, transparent: true, opacity: 0.3, depthWrite: false }), -X + 0.001, 0.027, 0.253); glass.rotation.y = -Math.PI / 2; glass.renderOrder = 2; b.lamp = null;
 }
 
