@@ -25,7 +25,7 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | Dark olive blackout curtains in the bedroom | One step darker than the green wall. Softer than black |
 | Warm white inside doors | The same white as the walls, with black handles |
 | Washbasins: ribbed light oak, ivory bowls, mirrors with a band of light | The same oak as the living room. It calms the terracotta tiles |
-| Desk of 240 × 80 cm, two screens on one arm | Two screens in the middle below the shelves. The PC stands on the right, above the drawer unit |
+| Desk of 220 × 80 cm (200 cm is in the list), two screens on one arm | Two screens in the middle below the shelves. The PC stands on the right, above the drawer unit |
 | Palm, money tree, calathea and pilea | Green in each corner. These are usually listed as safe for cats; check the [ASPCA list](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/cat) before you buy |
 | Low oak cabinet, and a sideboard in the hall, with ribbed doors | Closed storage. The sideboard is the place for keys and post |
 | Small coffee table in sand | It repeats the colour of the kitchen on the other side of the room |

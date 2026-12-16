@@ -82,7 +82,7 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     paper: ['Paper globe · 32 cm', 'wood', 'Light oak', (b, c) => lampTable(b, c, 'paper')],
     desk: ['Desk lamp · 43 cm', 'wood', 'Black', (b, c) => lampTable(b, c, 'desk')] } },
   desk: { label: 'Desk', variants: {
-    alex: ['White drawer unit · 240 × 80 cm', 'wood', 'Light oak', (b, c) => deskAlex(b, c)],
+    alex: ['White drawer unit · 220 × 80 cm', 'wood', 'Light oak', (b, c) => deskAlex(b, c)],
     alex200: ['White drawer unit · 200 × 80 cm', 'wood', 'Light oak', (b, c) => deskAlex(b, c, { w: 2.0 })],
     d140: ['140 × 70 cm', 'wood', 'Light oak', (b, c) => tableRect(b, c, { w: 1.4, d: 0.7, h: 0.74, frame: 'metal' })],
     d160: ['160 × 80 cm', 'wood', 'Walnut', (b, c) => tableRect(b, c, { w: 1.6, d: 0.8, h: 0.74, frame: 'metal' })] } },
@@ -132,7 +132,7 @@ export const STYLES = {
         { id: 'add_home_giraffe', name: 'Wooden giraffe', type: 'decor', v: 'giraffe', c: 'Natural oak', x: 9.15, y: 9.93, rot: Math.PI }, { id: 'add_home_case', type: 'bookcase', v: 'tall', c: 'Light oak', x: 3.36, y: 4.75, rot: W },
         { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 7.32, y: 9.95, rot: 0 }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
         { id: 'add_home_lamp2', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 4.5, rot: W }, { id: 'add_home_lamp3', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 6.85, rot: W },
-        { id: 'add_home_lamp4', type: 'tablelamp', v: 'desk', c: 'Black', x: 3.4, y: 7.2, rot: W }, { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.6, rot: W }] },
+        { id: 'add_home_lamp4', type: 'tablelamp', v: 'desk', c: 'Black', x: 3.4, y: 7.15, rot: W }, { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.45, rot: W }] },
     // the table stands at the green wall: the route from the kitchen and the hall to the window stays free
     layout: { sofa: [9.8, 8.14, 0], coffee_table: [8.55, 8.06, -90], rug: [8.75, 8.12, 90], floor_lamp: [10.04, 9.37, 0], dining_table: [9.52, 5.78, 0], pendant: [9.52, 5.78, 0],
       ...Object.fromEntries([[1, 262], [2, 98], [3, 207], [4, 153]].map(([n, a]) => [`chair${n}`, [9.52 + Math.cos((a * Math.PI) / 180) * 0.7, 5.78 + Math.sin((a * Math.PI) / 180) * 0.7, a + (n % 2 ? 90 : -90)]])),

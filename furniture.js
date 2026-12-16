@@ -526,7 +526,7 @@ export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven b
 }
 
 // ---------- the desk with a drawer unit
-export function deskAlex(b, hex, { w = 2.4, d = 0.8 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
+export function deskAlex(b, hex, { w = 2.2, d = 0.8 } = {}) {   // a white drawer unit (36 x 58 x 70 cm) on the right, two round legs on the left
   const h = 0.73, white = plain('#f0efeb', 0.5), dark = plain('#131314', 0.9), y0 = -d / 2, X1 = w / 2 - 0.02, X0 = X1 - 0.36, Y0 = y0 + 0.01, Y1 = y0 + 0.59, zs = [0.03, 0.2, 0.36, 0.5, 0.6, 0.687];
   b.box(-w / 2, y0, 0.7, w / 2, d / 2, h, wood(hex, true), { r: 0.006 });
   b.box(X0, Y0 + 0.004, 0.02, X0 + 0.014, Y1, 0.7, white, { solid: false }); b.box(X1 - 0.014, Y0 + 0.004, 0.02, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.687, X1, Y1, 0.7, white, { solid: false }); b.box(X0, Y0 + 0.004, 0.015, X1, Y1, 0.03, white, { solid: false }); b.box(X0 + 0.014, Y0 + 0.03, 0.03, X1 - 0.014, Y1, 0.687, dark, { solid: false }); b.solid(X0, Y0, 0, X1, Y1, 0.7);
