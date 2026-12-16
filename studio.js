@@ -15,8 +15,8 @@ const CEILING = 2.6;
 const FRAMES = { oak: ['Oak', '#b48d62'], black: ['Black', '#232325'], white: ['White', '#f1efea'], none: ['No frame', null] };
 const PRINTS = ['Print_Erasmusbrug', 'Print_Euromast'];   // the two frames over the sofa that are part of the model
 // which palette colour a kind of furniture takes, and the tones that suit it when it is an original piece
-const ROLE = { sofa: 'sofa', armchair: 'accent', coffee: 'wood', dining: 'wood', chair: 'chair', deskchair: 'chair', rug: 'rug', media: 'wood', sideboard: 'wood', bookcase: 'wood', bed: 'bed', nightstand: 'wood', lamp: 'wood', desk: 'wood', plant: 'accent' };
-const KIND = { coffee: 'wood', dining: 'wood', media: 'wood', sideboard: 'wood', pendant: 'wood', lamp: 'wood', bookcase: 'wood', nightstand: 'wood', desk: 'wood', chair: 'fabric' };
+const ROLE = { sofa: 'sofa', armchair: 'accent', coffee: 'wood', dining: 'wood', chair: 'chair', deskchair: 'chair', rug: 'rug', media: 'wood', sideboard: 'wood', bookcase: 'wood', bed: 'bed', nightstand: 'wood', lamp: 'wood', desk: 'wood', plant: 'accent', cattree: 'wood', catstep: 'wood', catcare: 'wood' };
+const KIND = { coffee: 'wood', dining: 'wood', media: 'wood', sideboard: 'wood', pendant: 'wood', lamp: 'wood', bookcase: 'wood', nightstand: 'wood', desk: 'wood', chair: 'fabric', cattree: 'wood', catstep: 'wood' };
 
 // ---------- files (your pictures and 3D models) stay in this browser, in IndexedDB
 let dbReady = null;
@@ -70,7 +70,7 @@ export async function setupStudio(ctx) {
     } else if (o.v === 'copy') {   // a second one of an original piece
       const src = movables.find((k) => k.id === o.of); if (!src?.was) throw new Error('the original piece is not in the model');
       for (const c of src.node.children) if (c !== src.shadow && c !== src.custom && !c.isInstancedMesh) { const q = c.clone(true); q.traverse((e) => { e.visible = true; if (e.userData.mat0) e.material = e.userData.mat0; }); b.group.add(q); }
-      b.parts = src.was.parts; b.size = src.was.box;
+      b.parts = src.was.parts; b.size = src.was.box; b.wall = !!src.was.wall; b.copied = true;
     } else {
       const v = CATALOG[type]?.variants[o.v]; if (!v) throw new Error(`unknown piece ${type}/${o.v}`);
       v[3](b, tone(v[1], o.c || v[2])); b.finish();
@@ -85,7 +85,7 @@ export async function setupStudio(ctx) {
     const q = ((Math.round(deg / 90) % 4) + 4) % 4;
     undress(m, true);
     b.group.rotation.y = (q * Math.PI) / 2;
-    m.node.add(b.group); m.custom = b.group; m.mats = []; m.top = b.top;
+    m.node.add(b.group); m.custom = b.group; m.mats = []; m.top = b.top; m.wall = b.wall; m.front = deg; if (b.wall) m.lift ??= 1.2;
     b.group.traverse((o) => {
       if (!o.isMesh) return;
       ctx.owner(o, m); shades(o);
@@ -96,32 +96,44 @@ export async function setupStudio(ctx) {
     m.box = [Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[2])), Math.max(...all.map((p) => p[3]))];
     m.h = Math.max(0.02, ...m.parts.map((p) => p[5]));
     m.lampAt = b.lamp ? [...turnRect([b.lamp[0], b.lamp[1], b.lamp[0], b.lamp[1]], q).slice(0, 2), b.lamp[2]] : null;
-    ctx.contactShadow(m); ctx.glowPiece(m); fitPerches(m);
+    const own = b.perch.map(([x, y, z, look, poses], i) => { const [lx, ly] = turnRect([x, y, x, y], q), [fx, fy] = turnRect([x, b.wall ? y - 0.42 : Math.min(y, ...b.parts.map((p) => p[1])) - 0.36, 0, 0], q);
+      return { id: `${m.id}:${i}`, pos: [0, 0, 0], floor: [0, 0], poses, taken: null, own: true, mv: m, local: [lx, ly, z], local0: [lx, ly, z], localFloor: [fx, fy], heading0: look + q * 90 }; });
+    ctx.contactShadow(m); ctx.glowPiece(m); fitPerches(m, own);
   }
   function undress(m, hideOriginal) {   // remove the custom piece; show or hide the original meshes
     if (m.custom) { m.node.remove(m.custom); if (!m.copied) m.custom.traverse((o) => o.geometry?.dispose()); m.custom = null; }
     for (const o of m.meshes) { o.visible = !hideOriginal; if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }
     m.node.scale.setScalar(1); m.k = 1; m.dyed = false;
     if (m.shadow) { m.node.remove(m.shadow); m.shadow.drop?.(); m.shadow = null; }
-    m.gone = false; m.top = false; m.host = null; if (!hideOriginal) m.top = !!m.was?.top;
+    m.gone = false; m.top = false; m.wall = false; m.host = null; if (!hideOriginal) { m.top = !!m.was?.top; m.wall = !!m.was?.wall; m.front = m.wall ? -90 : 0; }
     if (!hideOriginal) {
       Object.assign(m, { parts: m.was.parts, box: m.was.box, h: m.was.h, mats: m.was.mats, lampAt: null });
       ctx.contactShadow(m); fitPerches(m);
     }
   }
   function takeAway(m) { undress(m, true); m.gone = true; m.parts = []; m.mats = []; fitPerches(m); }
-  function fitPerches(m) {   // the cats use a spot only when the new piece has a surface there, at its new height
+  function fitPerches(m, own = null) {   // the cats use a spot only when the new piece has a surface there, at its new height
+    const here = cats.filter((c) => c.at?.mv === m && c.state === 'perched');
+    for (const p of perches.filter((q) => q.mv === m && q.own)) { if (own || !m.custom) perches.splice(perches.indexOf(p), 1); else p.local = p.local0.map((v) => v * (m.k || 1)); }   // the places of the piece that was here
+    if (own) perches.push(...own);
     for (const p of perches) {
-      if (p.mv !== m) continue;
+      if (p.mv !== m || p.own) continue;
       const original = !m.custom && !m.gone, k = m.k || 1, [x, y] = p.local0.map((v) => v * k);
       const under = m.parts.filter((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
       const top = Math.max(0, ...under.map((q) => q[5]));
       p.off = !original && !(top > 0.25 && top < 0.7);
       p.local = [x, y, original || p.off ? p.local0[2] * k : top];
-      if (p.off) for (const c of cats) if (c.at === p) ctx.leavePerch(c, 'rest');
     }
+    for (const c of cats) if (c.target?.mv === m && !perches.includes(c.target)) { c.target = null; if (c.goal === 'perch') c.goal = 'wander'; }
+    if (!here.length) return; ctx.placeNode(m);
+    for (const c of here) if (c.at.off || !perches.includes(c.at)) { const p = perches.find((q) => q.mv === m && !q.off && !q.taken); if (p) { if (c.at) c.at.taken = null; ctx.settleCat(c, p); [c.x, c.y, c.z] = p.pos; } else ctx.leavePerch(c, 'rest'); }
   }
   function settle(m) {   // the nearest place where m fits: its own angle first, then quarter turns
+    if (m.wall) {   // along its own wall, and up or down; after that the nearest other wall
+      const spots = [[m.x, m.y, m.rot]], near = ctx.wallSpot(m.x + Math.cos(ctx.facing(m)) * 0.3, m.y + Math.sin(ctx.facing(m)) * 0.3, m.lift + 0.02), was = m.lift; if (near) spots.push([near[0], near[1], ctx.turnTowards(m, near[2])]);
+      for (const [x, y, r] of spots) { const a = ctx.facing(m, r); for (let t = 0; t <= 2.4; t += 0.06) for (const s of t ? [1, -1] : [0]) for (const dz of [0, 0.15, -0.15, 0.3, -0.3]) { m.lift = was + dz; const X = x - Math.sin(a) * t * s, Y = y + Math.cos(a) * t * s; if (ctx.fits(m, X, Y, r)) { Object.assign(m, { x: X, y: Y, rot: r }); return true; } } }
+      m.lift = was; return false;
+    }
     for (const turn of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) for (let r = 0; r <= 2.4; r += 0.06) {
       const n = r ? Math.ceil((2 * Math.PI * r) / 0.12) : 1;
       for (let i = 0; i < n; i++) {
@@ -202,7 +214,7 @@ export async function setupStudio(ctx) {
   function makeMovable(a) {
     const node = new THREE.Group(); node.name = `Move_${a.id}`; modelRoot.add(node);
     const m = { id: a.id, type: a.type, label: a.name || CATALOG[a.type]?.label || 'Piece', node, added: true, origin: [a.x, a.y],
-      x: a.x, y: a.y, rot: a.rot || 0, box: [0, 0, 0, 0], parts: [], h: 0, mats: [], meshes: [], was: null };
+      x: a.x, y: a.y, rot: a.rot || 0, lift: a.lift, lift0: a.lift, front: a.front || 0, box: [0, 0, 0, 0], parts: [], h: 0, mats: [], meshes: [], was: null };
     movables.push(m); return m;
   }
   function forget(m) { undress(m, true); modelRoot.remove(m.node); movables.splice(movables.indexOf(m), 1); state.added = state.added.filter((a) => a.id !== m.id); }
@@ -212,7 +224,10 @@ export async function setupStudio(ctx) {
     const m = makeMovable(a);
     try {
       await show(m, a);
-      if (!at) m.rot = Math.round((me.yaw - Math.PI / 2) / (Math.PI / 2)) * (Math.PI / 2);   // its front towards you
+      if (!at && m.wall) {   // on the wall that you look at, or else on the nearest one
+        const h = ctx.hitWall(me.x, me.y, m.lift, Math.round(me.yaw / (Math.PI / 2)) * (Math.PI / 2), 7), w = h ? [h[0], h[1], Math.round(me.yaw / (Math.PI / 2)) * (Math.PI / 2) + Math.PI] : ctx.wallSpot(me.x, me.y, m.lift);
+        if (!w) throw new Error('there is no wall here'); Object.assign(m, { x: w[0], y: w[1], rot: ctx.turnTowards(m, w[2]) });
+      } else if (!at) m.rot = Math.round((me.yaw - Math.PI / 2) / (Math.PI / 2)) * (Math.PI / 2);   // its front towards you
       if (!settle(m)) throw new Error('there is no free space here');
     } catch (err) { forget(m); ctx.refreshCollision(); say(`Not added: ${err.message}.`, true); return null; }
     ctx.placeNode(m); refresh(); ctx.pick(m); say(`${nameOf(m)} is added. Drag it to its place.`);
@@ -229,7 +244,7 @@ export async function setupStudio(ctx) {
   }
   ctx.hooks.save = () => {   // index.html saves the moved originals; the added pieces carry their own place
     if (quiet) return;
-    for (const m of movables) if (m.added) { const a = choice(m); if (a) Object.assign(a, { x: +m.x.toFixed(3), y: +m.y.toFixed(3), rot: +m.rot.toFixed(4) }); }
+    for (const m of movables) if (m.added) { const a = choice(m); if (a) Object.assign(a, { x: +m.x.toFixed(3), y: +m.y.toFixed(3), rot: +m.rot.toFixed(4), ...(m.wall ? { lift: +m.lift.toFixed(3) } : {}) }); }
     saveState(); commit();
   };
   ctx.hooks.reset = resetPieces;
@@ -241,14 +256,14 @@ export async function setupStudio(ctx) {
       inner.position.set(0, 0, 0); inner.rotation.set(0, 0, 0); m.node = box;
     }
     m.meshes = []; m.node.traverse((o) => { if (o.isMesh && o !== m.shadow) m.meshes.push(o); });
-    m.was = { parts: m.parts, box: m.box, h: m.h, mats: m.mats, top: m.top };
+    m.was = { parts: m.parts, box: m.box, h: m.h, mats: m.mats, top: m.top, wall: m.wall };
   }
   for (const p of perches) if (p.local) p.local0 = [...p.local];
   async function loadPieces(layout, fit) {   // show the pieces of `state`; fit: a ready-made style may move a piece a little
     for (const m of [...movables]) {
       if (m.added) { undress(m, true); modelRoot.remove(m.node); movables.splice(movables.indexOf(m), 1); continue; }
       if (m.custom || m.gone || m.dyed || m.k !== 1) undress(m, false);
-      const p = layout[m.id] || [...m.origin, 0]; Object.assign(m, { x: p[0], y: p[1], rot: ((p[2] || 0) * Math.PI) / 180 });
+      const p = layout[m.id] || [...m.origin, 0]; Object.assign(m, { x: p[0], y: p[1], rot: ((p[2] || 0) * Math.PI) / 180 }); if (m.lift0) m.lift = p[3] ?? m.lift0;
     }
     for (const id of state.gone) { const m = movables.find((k) => k.id === id); if (m) takeAway(m); }
     for (const [id, o] of Object.entries(state.swap)) {
@@ -263,7 +278,7 @@ export async function setupStudio(ctx) {
       ctx.hooks.ignoreMe = true;
       for (const m of movables) if (!m.gone && !ctx.fits(m, m.x, m.y, m.rot) && !settle(m)) console.warn('studio: no free place for', m.id);
       ctx.hooks.ignoreMe = false;
-      for (const m of movables) if (m.added) Object.assign(choice(m), { x: m.x, y: m.y, rot: m.rot });
+      for (const m of movables) if (m.added) Object.assign(choice(m), { x: m.x, y: m.y, rot: m.rot, ...(m.wall ? { lift: m.lift } : {}) });
     }
     for (const m of movables) ctx.placeNode(m);
     ctx.refreshCollision();
@@ -280,10 +295,14 @@ export async function setupStudio(ctx) {
   const plain0 = (m) => (m.added ? null : replace(m, null));
   async function duplicate(m) {
     const o = choice(m), front = m.added ? o.front || 0 : ORIGINAL[m.id]?.[1] || 0, { x, y, rot, id, type, ...rest } = o || {};
-    const copy = !o || o.v === 'original' ? { v: 'copy', of: m.id, name: m.label, c: o?.c, k: o?.k, front } : { ...rest, front };
+    const copy = !o || o.v === 'original' ? { v: 'copy', of: m.id, name: m.label, c: o?.c, k: o?.k, front } : { ...rest, front }; if (m.wall) copy.lift = m.lift;
     return add(typeOf(m), copy, [m.x, m.y, m.rot]);
   }
-  function nudge(m, dx, dy) {
+  function nudge(m, dx, dy, dz = 0) {
+    if (m.wall) {   // dx = along the wall to the right, dz = up
+      const a = ctx.facing(m), was = m.lift, x = m.x - Math.sin(a) * dx, y = m.y + Math.cos(a) * dx; m.lift = was + dz;
+      if (!ctx.fits(m, x, y, m.rot)) { m.lift = was; return say('There is no space in that direction.', true); } Object.assign(m, { x, y }); ctx.placeNode(m); refresh(); return ctx.pick(m);
+    }
     if (!ctx.fits(m, m.x + dx, m.y + dy, m.rot)) return say('There is no space in that direction.', true);
     m.x += dx; m.y += dy; ctx.placeNode(m); refresh(); ctx.pick(m);
   }
@@ -621,7 +640,7 @@ export async function setupStudio(ctx) {
 
   return { at: boot?.at || null, CATALOG, TONES, STYLES, PALETTES, FRAMES, PRINTS, library, urlOf, say,
     // furniture
-    pieces: () => movables.filter((m) => !m.gone), choice, typeOf, nameOf, sizeText, roomOf, toneKind, colourOf, tone, construct, replace, original: plain0, recolour, resize, duplicate, nudge, add, addFile, remove,
+    pieces: () => movables.filter((m) => !m.gone), choice, typeOf, nameOf, sizeText, roomOf, toneKind, colourOf, tone, construct, replace, original: plain0, recolour, resize, duplicate, nudge, reach: (m) => perches.some((p) => p.mv === m && !p.off && p.far), add, addFile, remove,
     // artwork
     art: () => art, prints: () => prints, printMap: (n) => { const o = modelRoot.getObjectByName(n), q = o && (o.isMesh ? o : o.children.find((c) => c.isMesh)); return (q?.userData.print?.map || q?.material.map)?.image; },
     chosen: () => chosen, image: () => image, hanging: () => hanging, nextArt: () => ({ w: width, frame, mat: mount }), setHanging, choose, addFiles, styleArt, takeDown, setPrint, forgetPicture, clearWalls, artAt, click,

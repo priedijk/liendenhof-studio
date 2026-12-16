@@ -4,7 +4,7 @@
 // Plan coordinates: x east, y north, z up, in metres. Every piece in CATALOG has its front towards -y; ORIGINAL holds the
 // direction that the piece of the model faces.
 import { sofa, woodSofa, pouf, tableRound, tableNest, tableRect, chairShell, chairWood, chairCord, deskChair, raceChair, rug, cabinet, bookcase, nightstand, bed,
-  lampTripod, lampSlim, lampArc, lampTable, pendantBamboo, deskAlex, pcTower, giraffe, vases, basket, kentia, pachira, olive, snake, monstera, calathea, pilea, fern } from './furniture.js';
+  lampTripod, lampSlim, lampArc, lampTable, pendantBamboo, deskAlex, pcTower, giraffe, vases, basket, kentia, pachira, olive, snake, monstera, calathea, pilea, fern, catStep, catTree, litterBox, feeder, towels } from './furniture.js';
 
 const FABRICS = [['Oat', '#cfc5b4'], ['Ivory', '#e6dfd2'], ['Sand', '#b3a594'], ['Sage', '#929c83'], ['Olive', '#66694b'], ['Terracotta', '#a9634a'], ['Rust', '#b4542b'],
   ['Ochre', '#b98d4a'], ['Dusty blue', '#7f929e'], ['Teal', '#1f5a5c'], ['Plum', '#6d3148'], ['Navy', '#33425a'], ['Grey', '#8b8a87'], ['Charcoal', '#454547']];
@@ -14,7 +14,7 @@ export const TONES = { fabric: FABRICS, leather: LEATHERS, wood: WOODS };
 
 export const CATALOG = {   // type: { label, variants: { key: [name, tone, default colour, build] } }
   sofa: { label: 'Sofa', variants: {
-    leather: ['2-seat leather · 200 cm', 'leather', 'Dark blue', (b, c) => sofa(b, c, { w: 2.0, d: 0.9, seats: 2, skin: 'leather', pillows: ['#ddd2bd', '#919b7e', '#b98a5e'] })],
+    leather: ['2-seat leather · 200 cm', 'leather', 'Dark blue', (b, c) => sofa(b, c, { w: 2.0, d: 0.9, seats: 2, skin: 'leather', pillows: ['#ddd2bd', '#919b7e', '#b98a5e'], plaid: '#d8ccb6' })],
     three: ['3-seat · 220 cm', 'fabric', 'Oat', (b, c) => sofa(b, c, { w: 2.2 })],
     two: ['2-seat · 170 cm', 'fabric', 'Sage', (b, c) => sofa(b, c, { w: 1.7, seats: 2 })],
     wood: ['Wooden frame · 200 cm', 'fabric', 'Rust', (b, c) => woodSofa(b, c, { w: 2.0, seats: 2 })],
@@ -52,6 +52,8 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     diamonds: ['Diamonds · 200 × 300 cm', '', '', (b) => rug(b, '#a8323a', { w: 3.0, d: 2.0, pattern: 'diamonds' })],
     lines: ['Lines · 170 × 240 cm', '', '', (b) => rug(b, '#e9e2d4', { w: 2.4, d: 1.7, pattern: 'lines' })] } },
   media: { label: 'TV cabinet', variants: {
+    games: ['160 cm · 65-inch TV, console', 'wood', 'Light oak', (b, c) => cabinet(b, c, { w: 1.6, tv: 65, games: true })],
+    games55: ['160 cm · 55-inch TV, console', 'wood', 'Light oak', (b, c) => cabinet(b, c, { w: 1.6, tv: 55, games: true })],
     tv55: ['160 cm · 55-inch TV', 'wood', 'Natural oak', (b, c) => cabinet(b, c, { w: 1.6, tv: 55 })],
     tv65: ['180 cm · 65-inch TV', 'wood', 'Walnut', (b, c) => cabinet(b, c, { w: 1.8, tv: 65 })],
     plain: ['160 cm · no TV', 'wood', 'Light oak', (b, c) => cabinet(b, c, { w: 1.6 })] } },
@@ -89,7 +91,19 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
   deskchair: { label: 'Desk chair', variants: {
     race: ['Gaming chair, black', 'fabric', 'Grey', raceChair],
     task: ['On wheels', 'fabric', 'Charcoal', deskChair] } },
+  cattree: { label: 'Cat tree', variants: {
+    tall: ['Oak and sisal, with a cave · 120 cm', 'wood', 'Light oak', (b, c) => catTree(b, c)],
+    window: ['Round bed on a post · 85 cm', 'wood', 'Light oak', (b, c) => catTree(b, c, { kind: 'window' })],
+    post: ['Scratching post · 75 cm', 'wood', 'Light oak', (b, c) => catTree(b, c, { kind: 'post' })] } },
+  catstep: { label: 'Cat step', variants: {   // on a wall: drag it along the wall, also up and down
+    small: ['Step · 32 cm', 'wood', 'Light oak', (b, c) => catStep(b, c)],
+    wide: ['Shelf · 60 cm', 'wood', 'Light oak', (b, c) => catStep(b, c, { w: 0.6, d: 0.28 })],
+    long: ['Walkway · 130 cm', 'wood', 'Light oak', (b, c) => catStep(b, c, { w: 1.3, d: 0.26 })] } },
+  catcare: { label: 'Cat supplies', variants: {
+    litter: ['Litter box in a cabinet · 80 cm', 'wood', 'Light oak', (b, c) => litterBox(b, c)],
+    food: ['Food and water · 46 cm', 'wood', 'Light oak', (b, c) => feeder(b, c)] } },
   decor: { label: 'Decoration', variants: {
+    towels: ['Towels on a rail · 62 cm', 'fabric', 'Sage', (b, c) => towels(b, c)],
     giraffe: ['Wooden giraffe · 90 cm', 'wood', 'Natural oak', (b, c) => giraffe(b, c)],
     giraffe70: ['Wooden giraffe · 70 cm', 'wood', 'Natural oak', (b, c) => giraffe(b, c, { h: 0.7 })],
     pc: ['PC tower · Lancool 216', 'wood', 'Black', pcTower],
@@ -109,12 +123,13 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
 export const ORIGINAL = { sofa: ['sofa', -90], rug: ['rug', 0], coffee_table: ['coffee', 0], sideboard: ['media', 90], dining_table: ['dining', 0],
   chair1: ['chair', 180], chair2: ['chair', 0], chair3: ['chair', 180], chair4: ['chair', 0], floor_lamp: ['lamp', -90],
   bed: ['bed', 90], nightstand1: ['nightstand', 90], nightstand2: ['nightstand', 90], desk: ['desk', 90], office_chair: ['deskchair', -90], plant_big: ['plant', 0], plant_small: ['plant', 0],
-  plant_kitchen: ['plant', 0], pendant: ['pendant', 0], rug_bedroom: ['rug', 90], rug_study: ['rug', 90] };
+  plant_kitchen: ['plant', 0], cat_tree: ['cattree', -90],
+  ...Object.fromEntries(['step1', 'step2', 'step3', 'step4', 'step5', 'step6'].map((k) => [k, ['catstep', -90]])), pendant: ['pendant', 0], rug_bedroom: ['rug', 90], rug_study: ['rug', 90] };
 export const SETS = [['chair1', 'chair2', 'chair3', 'chair4'], ['nightstand1', 'nightstand2']];   // replaced together
 
 const each = (ids, o) => Object.fromEntries(ids.map((i) => [i, o]));
 const EVERYTHING = ['sofa', 'rug', 'coffee_table', 'sideboard', 'dining_table', 'chair1', 'chair2', 'chair3', 'chair4', 'floor_lamp', 'plant_big', 'plant_small', 'plant_kitchen',
-  'bed', 'nightstand1', 'nightstand2', 'desk', 'office_chair', 'cat_tree', 'rug_bedroom', 'rug_study'];
+  'bed', 'nightstand1', 'nightstand2', 'desk', 'office_chair', 'cat_tree', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'rug_bedroom', 'rug_study'];
 // The ready-made styles. pieces: as in PIECES_KEY; layout: as index.html saves it; prints: the two frames over the sofa;
 // paint: a colour for each room; floor: a key of "floors" in apartment.json. A change here needs new pictures in looks/ (README).
 const E = -Math.PI / 2;   // the front of an added piece towards the west
@@ -123,14 +138,17 @@ export const STYLES = {
   // The design for this flat: light oak, linen and bamboo with the sand-coloured kitchen, the green walls and the dark blue leather sofa.
   // Ribbed oak fronts come back in the table foot and the bed; black stays in thin lines (frames, cords, screens).
   home: { name: 'Our design',
-    pieces: { swap: { sofa: { v: 'leather', c: 'Dark blue' }, coffee_table: { v: 'nest', c: 'Light oak' }, rug: { v: 'wool', c: 'Ivory' }, sideboard: { v: 'tv55', c: 'Light oak' },
+    pieces: { swap: { sofa: { v: 'leather', c: 'Dark blue' }, coffee_table: { v: 'nest', c: 'Light oak' }, rug: { v: 'wool', c: 'Ivory' }, sideboard: { v: 'games', c: 'Light oak' },
+      cat_tree: { v: 'tall', c: 'Light oak' }, ...each(['step1', 'step2', 'step3', 'step5'], { v: 'small', c: 'Light oak' }), step4: { v: 'long', c: 'Light oak' }, step6: { v: 'wide', c: 'Light oak' },
       dining_table: { v: 'round', c: 'Light oak' }, ...each(SETS[0], { v: 'cord', c: 'Light oak' }), pendant: { v: 'bamboo', c: 'Bamboo' }, floor_lamp: { v: 'slim', c: 'Light oak' },
       bed: { v: 'w160', c: 'Light oak' }, ...each(SETS[1], { v: 'drawer', c: 'Light oak' }), desk: { v: 'alex', c: 'Light oak' }, office_chair: { v: 'race', c: 'Grey' }, rug_bedroom: { v: 'r160', c: 'Ivory' }, rug_study: { v: 'runner', c: 'Oat' },
       plant_big: { v: 'kentia', c: 'Sand' }, plant_small: { v: 'pachira', c: 'Ivory' }, plant_kitchen: { v: 'calathea', c: 'Sage' } },
       added: [{ id: 'add_home_chair', type: 'armchair', v: 'oak', c: 'Ivory', x: 8.1, y: 9.5, rot: -0.3 },
         { id: 'add_home_side', type: 'sideboard', v: 'niche', c: 'Light oak', x: 5.42, y: 3.79, rot: 0 }, { id: 'add_home_vases', name: 'Vases', type: 'decor', v: 'vases', c: 'Sage', x: 5.0, y: 3.8, rot: 0 }, { id: 'add_home_lamp1', type: 'tablelamp', v: 'ceramic', c: 'Sand', x: 5.95, y: 3.82, rot: 0 },
         { id: 'add_home_giraffe', name: 'Wooden giraffe', type: 'decor', v: 'giraffe', c: 'Natural oak', x: 9.15, y: 9.93, rot: Math.PI }, { id: 'add_home_case', type: 'bookcase', v: 'tall', c: 'Light oak', x: 3.36, y: 4.75, rot: W },
-        { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 7.32, y: 9.95, rot: 0 }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
+        { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 10.03, y: 6.89, rot: 0 },
+        { id: 'add_home_catbed', type: 'cattree', v: 'window', c: 'Light oak', x: 7.3, y: 9.95, rot: 0 }, { id: 'add_home_food', type: 'catcare', v: 'food', c: 'Light oak', x: 10.145, y: 5.03, rot: E },
+        { id: 'add_home_litter', type: 'catcare', v: 'litter', c: 'Light oak', x: 5.76, y: 2.532, rot: Math.PI }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
         { id: 'add_home_lamp2', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 4.5, rot: W }, { id: 'add_home_lamp3', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 6.85, rot: W },
         { id: 'add_home_lamp4', type: 'tablelamp', v: 'desk', c: 'Black', x: 3.4, y: 7.15, rot: W }, { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.45, rot: W }] },
     // the table stands at the green wall: the route from the kitchen and the hall to the window stays free

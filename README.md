@@ -31,7 +31,16 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | Small coffee table in sand | It repeats the colour of the kitchen on the other side of the room |
 | Light armchair at the window | A third seat, light enough to keep the window open |
 | Terracotta and cognac in small things | Warm against the blue and the green |
+| TV of 65 inch (an advice) above a low cabinet with a place for a game console | The sofa is about 3.3 m from the screen. A soft band of light behind the TV is easy on the eyes in the evening |
+| Throw, tray, books and ceramics | Lived-in but calm: a few things in the same colours, much free space |
+| Cat tree, steps on the wall and a bed at the window | Murphy and Riley get a route up to the high shelf. Light oak and sisal, like the furniture |
+| Litter box in an oak cabinet in the hall, food place at the kitchen | Out of sight, and far from each other |
 | Black in thin lines only | Frames, cords and screens |
+
+### Steps for the cats
+
+You can move each step. Click it, then drag it over a wall, or use the arrows in the panel.
+The cats jump at most 70 cm up and about 1 m to the side. The panel says when they cannot get to a step.
 
 ## Keys
 
@@ -59,7 +68,7 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | `furniture.js` | The shapes and the materials of the furniture |
 | `studio.js` | Replace, recolour, add, artwork, undo, comparison and versions |
 | `cats.js` | Murphy and Riley |
-| `light.js` | The sun and its shadows, the light of the room on the furniture, the number of pixels |
+| `light.js` | The sun and its shadows, the light of the room on the furniture, the wall texture, the corners and the reflection in the floor, the number of pixels |
 | `stock.js`, `stock/` | The cats, the giraffe and the material textures, calculated one time for a fast start |
 | `apartment.json`, `apartment.glb.json` | Room sizes and the 3D model, made by the Blender script |
 | `lightmaps/`, `textures/` | Baked light and materials |
@@ -67,13 +76,15 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | `tools/make-thumbnails.mjs` | Makes the pictures in `looks/` again after a change in `STYLES` |
 | `tools/make-stock.mjs` | Makes `stock/` again after a change in a cat, the giraffe or a material texture |
 | `tools/fill-floor-light.py` | Adds floor light below the two rugs that you can move |
+| `tools/find-wall-light.mjs`, `tools/fill-wall-light.py` | Take away the black marks on the walls where the cats' steps and the books were fixed before |
 
 ## Publish a change
 
-Raise the number in `?v=6` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
+Raise the number in `?v=7` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
 
 ## A new model from Blender
 
 1. Copy the new `apartment.json`, `apartment.glb.json`, `lightmaps/` and `textures/` over the old ones.
 2. In `apartment.json`, set the last number of the Balcony `rect` to `10.606`. The Blender script writes `0.8299`, which is wrong.
 3. Run `python tools/fill-floor-light.py`. If the light map has a new size, change the numbers in that file first.
+4. Run `tools/find-wall-light.mjs`, then `tools/fill-wall-light.py`. The first lines of these files show how.

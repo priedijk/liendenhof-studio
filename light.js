@@ -27,19 +27,72 @@ export function makeSun(scene, renderer, centre, touch) {
   return sun;
 }
 
-// ---------- the light of the room: what you see from the middle of the living room, in all directions
-export function makeRoomLight(scene, renderer, at, { hide, outside }) {
+// ---------- the light of the room: what you see from the middle of the living room, in all directions. The study and the
+// bedroom have their own picture, only for the reflection in their floor
+export function makeRoomLight(scene, renderer, eyes, { hide, outside }) {
   const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.1, 400, cube), pmrem = new THREE.PMREMGenerator(renderer);
-  eye.position.copy(at); scene.add(eye); let last = null;
-  return () => {
+  scene.add(eye); const last = [], wait = [];
+  const take = (i) => {
     const gone = hide().filter((o) => o.visible); scene.traverseVisible((o) => { if (o.isMesh && ![].concat(o.material).some((m) => m.lightMap || /^Outside/.test(m.name || ''))) gone.push(o); });   // the rooms and the view only: they carry all the light, and few shaders
     const cut = renderer.clippingPlanes[0], level = cut.constant, sky = scene.backgroundIntensity, colours = outside.map((m) => m.color.clone());
     for (const o of gone) o.visible = false; cut.constant = 1000; outside.forEach((m) => m.color.multiplyScalar(2)); scene.backgroundIntensity = sky * 2;   // the windows are the strongest light
-    eye.update(renderer, scene);
-    for (const o of gone) o.visible = true; cut.constant = level; outside.forEach((m, i) => m.color.copy(colours[i])); scene.backgroundIntensity = sky;
-    const next = pmrem.fromCubemap(cube.texture); scene.environment = next.texture; last?.dispose(); last = next;
+    const shine = SURFACE.shine.value; SURFACE.shine.value = 0; eye.position.copy(eyes[i]); eye.update(renderer, scene); SURFACE.shine.value = shine;
+    for (const o of gone) o.visible = true; cut.constant = level; outside.forEach((m, k) => m.color.copy(colours[k])); scene.backgroundIntensity = sky;
+    const next = pmrem.fromCubemap(cube.texture); if (!i) scene.environment = next.texture; SURFACE[`roomEnv${i}`].value = next.texture; last[i]?.dispose(); last[i] = next;
   };
+  return { fresh() { take(0); wait.length = 0; for (let i = 1; i < eyes.length; i++) wait.push(i); }, later() { if (wait.length) take(wait.shift()); } };   // one picture for each frame, so that nothing stops
 }
+
+// ---------- the finish of the baked surfaces, in their shader: a little more shadow where two surfaces meet, the fine texture of a
+// painted wall, and the reflection of the windows in the wooden floor
+const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+export const SURFACE = { field: { value: blank }, fieldBox: { value: new THREE.Vector4(0, 0, 1, 1) }, grit: { value: blank }, shine: { value: 1 }, roomEnv0: { value: blank }, roomEnv1: { value: blank }, roomEnv2: { value: blank },
+  roomBox: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, roomEye: { value: [0, 1, 2].map(() => new THREE.Vector3()) } };
+export const surfaceOf = (name) => (/^(Wall |Ceiling)/.test(name) ? 1 : /^Oak floor/.test(name) ? 2 : /^(Floor tile|Bath wall)/.test(name) ? 3 : 0);
+export function makeSurfaces(walls, low, [x0, y0, x1, y1], rooms, eyes) {   // walls, low: rectangles on the plan; low = what stands on the floor and does not move
+  const C = 0.025, nx = Math.ceil((x1 - x0) / C), ny = Math.ceil((y1 - y0) / C), d = new Uint8Array(nx * ny * 4), far = (list, x, y) => { let m = 0.25; for (const [a, b, c, e] of list) { const u = Math.max(a - x, 0, x - c), v = Math.max(b - y, 0, y - e), q = u * u + v * v; if (q < m) m = q; } return Math.sqrt(m); };   // at most 50 cm
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * C, y = y0 + (j + 0.5) * C, k = (j * nx + i) * 4, w = far(walls, x, y); d[k] = w * 510; d[k + 1] = Math.min(w, far(low, x, y)) * 510; d[k + 3] = 255; }
+  const t = new THREE.DataTexture(d, nx, ny); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; SURFACE.field.value = t; SURFACE.fieldBox.value.set(x0, y0, nx * C, ny * C);
+  const S = 256, g = new Float32Array(S * S), h = new Uint8Array(S * S * 4); let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const [r, n, a] of [[6, 420, 0.55], [3, 1900, 0.5], [1.5, 7000, 0.4]]) for (let i = 0; i < n; i++) { const X = rnd() * S, Y = rnd() * S, q = a * (rnd() - 0.35), e = Math.ceil(r * 2); for (let v = -e; v <= e; v++) for (let u = -e; u <= e; u++) { const x = (Math.floor(X) + u + S) % S, y = (Math.floor(Y) + v + S) % S; g[y * S + x] += q * Math.exp(-(u * u + v * v) / (r * r)); } }
+  const lo = Math.min(...g), hi = Math.max(...g); g.forEach((v, i) => { const c = (255 * (v - lo)) / (hi - lo); h[i * 4] = h[i * 4 + 1] = h[i * 4 + 2] = c; h[i * 4 + 3] = 255; });
+  const q = new THREE.DataTexture(h, S, S); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.anisotropy = 4; q.needsUpdate = true; SURFACE.grit.value = q;
+  rooms.forEach(([a, b, c, e], i) => { SURFACE.roomBox.value[i].set(a, -e, c, -b); SURFACE.roomEye.value[i].copy(eyes[i]); });
+}
+export const SURFACE_PARS = `
+uniform float surf; uniform float shine; uniform sampler2D field; uniform vec4 fieldBox; uniform sampler2D grit;
+uniform sampler2D roomEnv0; uniform sampler2D roomEnv1; uniform sampler2D roomEnv2; uniform vec4 roomBox[ 3 ]; uniform vec3 roomEye[ 3 ];
+vec2 wallFar( vec2 xz ) { return texture2D( field, ( vec2( xz.x, - xz.y ) - fieldBox.xy ) / fieldBox.zw ).rg * 0.5; }`;
+// vLampW = the place in the room (three.js axes); irradiance and totalEmissiveRadiance are variables of three.js
+export const SURFACE_MAIN = `
+	if ( surf > 0.5 ) {
+		vec3 sN = inverseTransformDirection( normal, viewMatrix ); float dark;
+		if ( sN.y > 0.5 ) { float d = wallFar( vLampW.xz ).g; dark = 0.3 * exp( - d / 0.07 ) + 0.16 * exp( - d / 0.3 ); }
+		else if ( sN.y < - 0.5 ) { float d = wallFar( vLampW.xz ).r; dark = 0.14 * exp( - d / 0.06 ) + 0.1 * exp( - d / 0.3 ); }
+		else {
+			float c = clamp( ( 0.23 - wallFar( vLampW.xz + sN.xz * 0.24 ).r ) / 0.23, 0.0, 1.0 );
+			dark = 0.24 * c * c + 0.2 * exp( - max( vLampW.y, 0.0 ) / 0.12 ) + 0.12 * exp( - max( 2.6 - vLampW.y, 0.0 ) / 0.1 );
+		}
+		float lit = 1.0 - min( dark, 0.5 );
+		irradiance *= vec3( lit, pow( lit, 1.05 ), pow( lit, 1.12 ) );
+		if ( surf < 1.5 ) {
+			vec2 q = ( abs( sN.y ) > 0.5 ? vLampW.xz : vec2( vLampW.x + vLampW.z, vLampW.y ) ) / 0.42;
+			irradiance *= 1.0 + 0.16 * ( texture2D( grit, q ).r - texture2D( grit, q + vec2( 0.006, 0.006 ) ).r );
+		}
+		#ifdef ENVMAP_TYPE_CUBE_UV
+		else if ( surf < 2.5 ) {
+			for ( int i = 0; i < 3; i ++ ) {
+				vec4 b = roomBox[ i ]; if ( vLampW.x < b.x || vLampW.x > b.z || vLampW.z < b.y || vLampW.z > b.w ) continue;
+				vec3 sV = normalize( cameraPosition - vLampW ), r = reflect( - sV, vec3( 0.0, 1.0, 0.0 ) );
+				float tone = dot( diffuseColor.rgb, vec3( 0.333 ) ), rough = clamp( 0.3 + 0.35 * ( 0.4 - tone ), 0.24, 0.42 );
+				vec3 side = ( mix( vec3( b.x, 0.0, b.y ), vec3( b.z, 2.6, b.w ), step( 0.0, r ) ) - vLampW ) / r;
+				vec3 to = vLampW + r * min( min( side.x, side.y ), side.z ) - roomEye[ i ];
+				vec3 seen = i == 0 ? textureCubeUV( roomEnv0, to, rough ).rgb : i == 1 ? textureCubeUV( roomEnv1, to, rough ).rgb : textureCubeUV( roomEnv2, to, rough ).rgb;
+				radiance = vec3( 0.0 ); totalEmissiveRadiance += shine * lit * seen * ( 0.05 + 0.95 * pow( 1.0 - max( sV.y, 0.0 ), 4.5 ) ); break;
+			}
+		}
+		#endif
+	}`;
 
 // ---------- the dark area on the floor: the piece from below, darker where it is close to the floor, then blurred
 const UP = 0.75, below = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });

@@ -60,6 +60,8 @@ const TEX = {
     const row = 0.5 + 0.5 * Math.sin(tau * (v * 28 + 0.25 * noise(u * 6, v * 6, 6, 6))); return 0.82 + 0.1 * row + 0.16 * (noise(u * 120, v * 120, 120, 120, 2) - 0.5) + 0.07 * noise(u * 4, v * 4, 4, 4, 7); }))],
   cord: [[1, 1], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // a seat of woven paper cord: four triangles that meet in the middle
     const x = Math.abs(u - 0.5), y = Math.abs(v - 0.5), t = (x > y ? v : u) * 46, edge = smooth(0, 0.02, Math.abs(x - y)); return (0.62 + 0.36 * Math.sin(Math.PI * (t % 1))) * (0.8 + 0.2 * edge) * (0.94 + 0.08 * noise(u * 60, v * 60, 60, 60)); }))],
+  rope: [[0.07, 0.07], () => canvasTexture(256, 256, pixels(256, 256, (u, v) => {   // sisal rope, wound round a post: eight turns, each with twisted strands
+    const t = u * 8 + v, turn = Math.sin(Math.PI * (t % 1)), strand = 0.5 + 0.5 * Math.sin(tau * (v * 14 + (t % 1))); return Math.min(1, (0.8 + 0.2 * turn ** 0.6) * (0.92 + 0.1 * strand) * (0.95 + 0.1 * noise(u * 40, v * 40, 40, 40, 5))); }))],
   bamboo: [[0.21, 0.21], () => canvasTexture(512, 512, pixels(512, 512, (u, v) => {   // flat strips on the two diagonals, with small open diamonds
     const n = 9, a = (u + v) * n, b = (u - v + 1) * n, p = a % 1, q = b % 1, w = 0.6, A = p < w, B = q < w; if (!A && !B) return [0.85, 0.72, 0.52, 0];
     const top = A && (!B || (Math.floor(a) + Math.floor(b)) % 2), t = (top ? p : q) / w, k = (0.8 + 0.2 * Math.sin(Math.PI * t)) * (0.86 + 0.22 * lattice(top ? Math.floor(a) % n : Math.floor(b) % n, top ? 1 : 2, 3)) * (A && B ? 1 : 0.95);
@@ -126,7 +128,7 @@ for (let i = 0; i < 26; i++) { const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt
 const MARCH = [0.03, 0.07, 0.12, 0.19, 0.28, 0.4];
 
 export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z0, z1, blocksCats]
-  constructor() { this.group = new THREE.Group(); this.parts = []; this.size = null; this.lamp = null; this.top = false; }
+  constructor() { this.group = new THREE.Group(); this.parts = []; this.size = null; this.lamp = null; this.top = false; this.wall = false; this.perch = []; }
   mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, z, -y); this.group.add(m); return m; }
   solid(x0, y0, z0, x1, y1, z1) { this.parts.push([x0, y0, x1, y1, z0, z1, z0 < 0.3 ? 1 : 0]); }
   box(x0, y0, z0, x1, y1, z1, mat, { r = 0.004, solid = true, puff = null, folds = 0, along = null, fine = true } = {}) {
@@ -265,8 +267,22 @@ function twigs(b, x, y, z, n = 5, l = 0.45) {   // dry branches with small buds
     for (let k = 1; k < 6; k++) { const t = 0.35 + k * 0.12, q = p[Math.min(3, Math.floor(t * 3))], r = p[Math.min(3, Math.floor(t * 3) + 1)], f = (t * 3) % 1, m = b.mesh(new THREE.SphereGeometry(0.0075, 8, 6), bud, ...[0, 1, 2].map((e) => mix(q[e], r[e], f) + (rnd() - 0.5) * 0.02)); m.scale.y = 1.6; } }
 }
 
+function strip(b, mat, path, [ya, yb], { amp = 0.007, fringe = '' } = {}) {   // a cloth that follows a line of [x, z], between the depths ya and yb
+  const c = new THREE.CatmullRomCurve3(path.map(([x, z]) => new THREE.Vector3(x, z, 0)), false, 'catmullrom', 0.4), N = 56, M = 22, pos = [], idx = [], o = new THREE.Vector3(), t = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    c.getPointAt(i / N, o); c.getTangentAt(i / N, t); const free = smooth(0.62, 1, i / N);
+    for (let j = 0; j <= M; j++) {
+      const v = j / M, y = mix(ya, yb, v) + 0.012 * Math.sin(i * 0.21 + 1) * (v - 0.5) * 2, w = amp * (Math.sin(v * 19 + i * 0.09) * (0.35 + 1.5 * free) + 0.5 * Math.sin(v * 8 - i * 0.16)) + 0.004 + amp * 1.6 * free;
+      pos.push(o.x - t.y * w, o.y + t.x * w, -y);
+    }
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const k = i * (M + 1) + j; idx.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide; b.mesh(dress(g, mat.userData.size, 0, 1.2), mat);
+  if (fringe) { const q = N * (M + 1) * 3, f = plain(shift(fringe, -0.03), 1); for (let k = 0; k <= 34; k++) { const j = Math.min(M - 1, Math.floor((k / 34) * M)), e = (k / 34) * M - j, a = q + j * 3, P = [0, 1, 2].map((n) => mix(pos[a + n], pos[a + 3 + n], e)); b.bar([[P[0], -P[2], P[1] + 0.004], [P[0] + 0.002, -P[2] + (rnd() - 0.5) * 0.008, P[1] - 0.045]], 0.0016, f, { seg: 1, round: 4 }); } }
+}
+
 // ---------- sofas and armchairs
-export function sofa(b, hex, { w, d = 0.94, arm = 0.17, seats = 3, chaise = '', long = 1.6, skin = 'fabric', pillows = null, foot = '#7b5a3d' }) {
+export function sofa(b, hex, { w, d = 0.94, arm = 0.17, seats = 3, chaise = '', long = 1.6, skin = 'fabric', pillows = null, foot = '#7b5a3d', plaid = '' }) {
   const f = skin === 'leather' ? leather(hex) : fabric(hex), leg = wood(foot), x0 = -w / 2, x1 = w / 2, y0 = -d / 2, y1 = d / 2, back = 0.19, lea = skin === 'leather';
   b.box(x0 + 0.01, y0 + 0.02, 0.15, x1 - 0.01, y1 - 0.01, 0.31, f, { r: 0.025 });
   b.box(x0 + 0.02, y1 - back, 0.28, x1 - 0.02, y1, 0.76, f, { r: 0.055, puff: [0, 0.01, 0.006] });
@@ -286,6 +302,10 @@ export function sofa(b, hex, { w, d = 0.94, arm = 0.17, seats = 3, chaise = '', 
     for (const x of [a + 0.08, c - 0.08]) b.cyl(x, e + 0.08, 0, 0.16, 0.014, leg, { top: 0.021 });
   }
   for (const x of [x0 + 0.09, x1 - 0.09]) for (const y of [y0 + 0.1, y1 - 0.09]) b.cyl(x, y, 0, 0.16, 0.014, leg, { top: 0.021 });
+  if (plaid) {   // a wool throw over the arm: from the seat, over the top, down the outside
+    const a = x1 - arm, top = 0.628, path = [[a - 0.17, 0.482], [a - 0.1, 0.486], [a - 0.05, 0.492], [a - 0.018, 0.53], [a + 0.004, 0.6], [a + 0.05, top], [a + arm / 2, top + 0.006], [x1 - 0.05, top], [x1 + 0.012, 0.6], [x1 + 0.026, 0.5], [x1 + 0.026, 0.38], [x1 + 0.03, 0.27]];
+    strip(b, cloth(plaid, 'pile', { bumpScale: 1 }), path, [y0 + 0.13, y0 + 0.6], { fringe: plaid });
+  }
   if (w > 1.2) {
     const l = new THREE.Color(hex).getHSL({}).l, [p, q] = pillows || [shift(hex, l > 0.5 ? -0.12 : 0.18, -0.04), shift(hex, l > 0.5 ? -0.12 : 0.18, -0.04)], y = y1 - back - 0.25;
     cushion(b, x0 + arm + 0.23, y, 0.46, p, 0.32); if (pillows?.[2]) cushion(b, x0 + arm + 0.44, y - 0.1, 0.46, pillows[2], 0.12, { w: 0.46, h: 0.3, lean: -0.42 }); cushion(b, x1 - arm - 0.24, y, 0.46, q, -0.28);
@@ -324,7 +344,11 @@ export function tableRound(b, hex, { d, h, thick = 0.032, foot = 'column', x = 0
     b.bar([[x + c * R, y + s * R, h - thick - 0.002], [x + c * mix(R, Q, 0.4), y + s * mix(R, Q, 0.4), h * 0.5], [x + c * Q, y + s * Q, 0.002]], (q) => mix(k, k * 0.62, q), m); b.solid(x + c * Q - 0.03, y + s * Q - 0.03, 0, x + c * Q + 0.03, y + s * Q + 0.03, h - thick);
   }
   if (decor === 'dining') { vase(b, 'low', '#b9aa98', 0.02, 0, h, 1.1); for (let i = 0; i < 4; i++) b.mesh(new THREE.SphereGeometry(0.036, 18, 14), plain(i % 2 ? '#8e9a4e' : '#a9763f', 0.5), 0.02 + Math.cos(i * 1.7) * 0.055, Math.sin(i * 1.7) * 0.055, h + 0.06); }
-  if (decor === 'coffee') { stack(b, x - 0.1, y + 0.08, h, 2); vase(b, 'round', '#a9634a', x + 0.14, y - 0.06, h, 0.6); }
+  if (decor === 'coffee') {   // a round tray with a vase, a candle and the remote control; two books beside it
+    const X = x + 0.1, Y = y - 0.06, t2 = wood('#9c7a58'), o = { solid: false }; b.lathe([[0, h + 0.001], [0.15, h + 0.001], [0.157, h + 0.006], [0.157, h + 0.026], [0.149, h + 0.026], [0.146, h + 0.01], [0, h + 0.009]], t2, X, Y, { solid: false, seg: 72, along: 0 });
+    vase(b, 'round', '#a9634a', X + 0.055, Y + 0.05, h + 0.009, 0.55); twigs(b, X + 0.055, Y + 0.05, h + 0.09, 3, 0.16); b.cyl(X - 0.065, Y + 0.035, h + 0.009, h + 0.075, 0.032, plain('#efe6d6', 0.55), o); b.cyl(X - 0.065, Y + 0.035, h + 0.075, h + 0.083, 0.0012, plain('#3a332c'), o);
+    const rc = b.box(X - 0.085, Y - 0.078, h + 0.009, X + 0.075, Y - 0.04, h + 0.025, plain('#1f1f21', 0.5), { r: 0.006, solid: false }); rc.rotation.y = 0.16; stack(b, x - 0.2, y + 0.13, h, 2);
+  }
 }
 export const tableNest = (b, hex) => {   // a low oak table and a higher, smaller one in the sand colour of the kitchen
   tableRound(b, hex, { d: 0.78, h: 0.36, foot: 'three', x: -0.12, y: 0.03, decor: 'coffee' }); tableRound(b, hex, { d: 0.46, h: 0.46, foot: 'three', x: 0.4, y: -0.17, top: '#b3a594' });
@@ -446,8 +470,8 @@ function carcass(b, m, w, d, z0, h, { t = 0.022, back = true } = {}) {   // an o
   b.box(-x, -y, h - t, x, y, h, m, { r: 0.005, solid: false }); b.box(-x, -y, z0, x, y, z0 + t, m, { r: 0.004, solid: false });
   for (const s of [-x, x - t]) b.box(s, -y, z0 + t, s + t, y, h - t, m, { r: 0.003, solid: false, along: 'z' }); if (back) b.box(-x + t, y - 0.01, z0 + t, x - t, y, h - t, m, { solid: false });
 }
-export function cabinet(b, hex, { w, h = 0.5, d = 0.4, tv = 0, niche = false, z0 = 0.13, style = false }) {   // ribbed doors; with a niche: an open part in the middle for books
-  const m = wood(hex), t = 0.022, y0 = -d / 2, open = niche ? Math.min(0.52, w * 0.32) : 0, side = (w - 2 * t - open) / 2, n = Math.max(1, Math.round(side / 0.45));
+export function cabinet(b, hex, { w, h = 0.5, d = 0.4, tv = 0, niche = false, z0 = 0.13, style = false, games = false }) {   // ribbed doors; with a niche: an open part in the middle for books
+  const m = wood(hex), t = 0.022, y0 = -d / 2, open = niche || games ? Math.min(games ? 0.56 : 0.52, w * 0.36) : 0, side = (w - 2 * t - open) / 2, n = Math.max(1, Math.round(side / 0.45));
   carcass(b, m, w, d, z0, h);
   for (const s of [-1, 1]) {
     const a = s < 0 ? -w / 2 + t : open / 2; if (open) b.box(s < 0 ? -open / 2 - t : open / 2, y0 + 0.004, z0 + t, s < 0 ? -open / 2 : open / 2 + t, d / 2 - 0.01, h - t, m, { solid: false, along: 'z' });
@@ -455,14 +479,28 @@ export function cabinet(b, hex, { w, h = 0.5, d = 0.4, tv = 0, niche = false, z0
     b.box(A, y0 + 0.012, z0 + t, B, y0 + 0.03, h - t, m, { solid: false, along: 'z' });
     for (let i = 0; i < n; i++) b.ribs(A + (i * L) / n + 0.002, A + ((i + 1) * L) / n - 0.002, z0 + t + 0.003, h - t - 0.003, y0 + 0.012, m);
   }
-  if (open) { const z = (z0 + h) / 2; b.box(-open / 2, y0 + 0.02, z, open / 2, d / 2 - 0.01, z + 0.018, m, { solid: false }); books(b, -open / 2 + 0.02, open / 2 - 0.16, y0 + 0.07, z + 0.018, 0.17, h - z - 0.07); vase(b, 'round', '#c9bba6', open / 2 - 0.09, 0, z + 0.018, 0.75); stack(b, -open / 2 + 0.16, y0 + 0.15, z0 + t, 4); vase(b, 'low', '#8f9a80', open / 2 - 0.13, -0.02, z0 + t, 0.8); }
+  if (games) {   // an open part for the game console, so that its warm air can leave; a sound bar on top
+    const z = z0 + t, dark = plain('#1d1d20', 0.45), o = { solid: false }; b.box(-0.19, y0 + 0.07, z + 0.012, 0.19, d / 2 - 0.05, z + 0.07, dark, { ...o, r: 0.012 }); b.box(-0.195, y0 + 0.064, z + 0.07, 0.195, d / 2 - 0.044, z + 0.08, plain('#e9e7e2', 0.5), { ...o, r: 0.005 }); for (const x of [-0.15, 0.15]) b.cyl(x, 0, z, z + 0.014, 0.02, dark, o);
+    for (const [x, hex2, a] of [[-0.12, '#e9e7e2', 0.25], [0.1, '#2a2b2f', -0.2]]) pad(b, x, y0 + 0.13, z + 0.08, hex2, a);
+    b.box(-0.45, -0.035, h, 0.45, 0.045, h + 0.058, cloth('#3a3936', 'weave'), { ...o, r: 0.022 });
+  } else if (open) { const z = (z0 + h) / 2; b.box(-open / 2, y0 + 0.02, z, open / 2, d / 2 - 0.01, z + 0.018, m, { solid: false }); books(b, -open / 2 + 0.02, open / 2 - 0.16, y0 + 0.07, z + 0.018, 0.17, h - z - 0.07); vase(b, 'round', '#c9bba6', open / 2 - 0.09, 0, z + 0.018, 0.75); stack(b, -open / 2 + 0.16, y0 + 0.15, z0 + t, 4); vase(b, 'low', '#8f9a80', open / 2 - 0.13, -0.02, z0 + t, 0.8); }
   for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const y of [y0 + 0.07, d / 2 - 0.07]) b.bar([[x, y, z0], [x * 1.015, y * 1.06, 0.001]], (q) => 0.019 - 0.007 * q, m);
   if (style) { vase(b, 'tall', '#d9cfbf', -w / 2 + 0.2, 0.03, h, 1.05); twigs(b, -w / 2 + 0.2, 0.03, h + 0.22, 6, 0.42); stack(b, -w / 2 + 0.52, 0, h, 2); }
   if (tv) {   // on the wall behind the cabinet, like the original; tv = the diagonal in inches
     const tw = tv * 0.0254 * 0.8716 + 0.01, th = tv * 0.0254 * 0.4903 + 0.014, z = 0.98;
     b.box(-tw / 2, d / 2 - 0.05, z, tw / 2, d / 2 - 0.02, z + th, plain('#141416', 0.5), { r: 0.005 });
+    if (games) {   // a band of light behind the TV: easier for the eyes when you watch in the evening
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(tw + 0.9, th + 0.9), new THREE.MeshBasicMaterial({ name: 'LED halo', map: soft(), color: '#ffb877', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, userData: { halo: 0.62 } })); halo.name = 'halo'; halo.raycast = () => {}; halo.position.set(0, z + th / 2, -(d / 2 + 0.005)); b.group.add(halo);
+    }
     b.box(-tw / 2 + 0.004, d / 2 - 0.052, z + 0.008, tw / 2 - 0.004, d / 2 - 0.049, z + th - 0.004, std({ color: '#07070a', roughness: 0.16, envMapIntensity: 0.5 }), { solid: false, r: 0.001 });
   }
+}
+let softTex = null;
+const soft = () => softTex ||= canvasTexture(192, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.filter = 'blur(13px)'; g.fillStyle = '#fff'; g.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.52); });   // a soft bright rectangle
+function pad(b, x, y, z, hex, turn) {   // a game controller
+  const m = plain(hex, 0.5), g = new THREE.Group(), add = (geo, px, py, pz, mat = m) => { const q = new THREE.Mesh(geo, mat); q.position.set(px, pz, -py); g.add(q); return q; };
+  add(softBox(0.1, 0.03, 0.058, 0.014), 0, 0, 0.02); for (const s of [-1, 1]) { const q = add(new THREE.SphereGeometry(0.021, 16, 12), s * 0.05, -0.016, 0.018); q.scale.set(0.95, 0.75, 1.9); q.rotation.y = s * 0.3; add(new THREE.CylinderGeometry(0.0075, 0.006, 0.012, 14), s * 0.022, -0.012, 0.038, plain('#151517', 0.6)); }
+  g.position.set(x, z, -y); g.rotation.y = turn; b.group.add(g);
 }
 export function bookcase(b, hex, { w, h, d = 0.3, legs = 0 }) {
   const m = wood(hex), t = 0.024, rows = Math.max(1, Math.round((h - legs) / 0.36)), y0 = -d / 2, two = w > 1;
@@ -781,4 +819,56 @@ export function fern(b, hex) {   // fine fronds that hang over the edge of the p
     for (let j = 0; j < 22; j++) for (const q of [-1, 1]) { const t = 0.1 + (0.9 * j) / 22, o = k.getPointAt(t), g = k.getTangentAt(t), sd = new THREE.Vector3().crossVectors(g, UP).normalize(); L.add(planOf(o), planOf(g.clone().multiplyScalar(0.3).addScaledVector(sd, q)), { l: 0.034 * Math.sin(Math.PI * (0.16 + 0.8 * t)) + 0.004, w: 0.011, shape: LANCE, hex: i % 3 ? '#6c9a49' : '#86b058', fold: 0.1, droop: 0.2, n: 2, m: 1, rib: 0.05, dark: 0.62 + 0.45 * t }); }
   }
   L.done(b);
+}
+
+// ---------- for the cats. b.perch = places where a cat sits: [x, y, z, direction that it looks in degrees, poses]
+const rope = (hex = '#ecd9b6') => cloth(hex, 'rope', { bumpScale: 1.6 });
+const bedOf = (b, x, y, z, r, hex) => { b.lathe([[0, z], [r - 0.01, z], [r, z + 0.02], [r + 0.004, z + 0.055], [r - 0.02, z + 0.078], [r - 0.055, z + 0.06], [r - 0.075, z + 0.034], [r * 0.4, z + 0.03], [0, z + 0.03]], cloth(hex, 'pile'), x, y, { solid: false, crease: 1.4 }); return z + 0.032; };   // a soft round bed with a thick edge
+const front = (b, mat, x0, x1, z0, z1, y, [hx, hz, r]) => {   // a panel with a round opening, and a ring round it
+  const s = new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, z))), h = new THREE.Path(); h.absarc(hx, hz, r, 0, tau, true); s.holes.push(h);
+  b.mesh(dress(new THREE.ExtrudeGeometry(s, { depth: 0.016, bevelEnabled: false, curveSegments: 40 }), mat.userData.size, 1, 0.5), mat, 0, y + 0.016, 0); b.mesh(new THREE.TorusGeometry(r, 0.0075, 10, 64), mat, hx, y, hz);
+};
+export function catStep(b, hex, { w = 0.32, d = 0.26 } = {}) {   // a shelf on the wall with a soft mat; the wall is at y = 0
+  const m = wood(hex), t = 0.026; b.wall = true; b.box(-w / 2, -d, 0, w / 2, 0, t, m, { r: 0.008 }); b.box(-w / 2 + 0.03, -0.03, -0.045, w / 2 - 0.03, 0, 0, m, { r: 0.004, solid: false });
+  b.box(-w / 2 + 0.018, -d + 0.018, t, w / 2 - 0.018, -0.02, t + 0.013, cloth('#b9b29f', 'pile'), { r: 0.006, solid: false }); const z = t + 0.013;
+  if (w > 0.9) b.perch.push([-w / 2 + 0.27, -d / 2, z, -90, ['sit', 'sleep']], [w / 2 - 0.28, -d / 2, z, -90, ['sleep', 'sit']]); else b.perch.push([0, -d / 2, z, -90, w > 0.45 ? ['sleep', 'sit'] : ['sit']]);
+}
+export function catTree(b, hex, { kind = 'tall' } = {}) {   // oak and sisal rope
+  const m = wood(hex), r = rope(), o = { solid: false };
+  if (kind === 'post') { b.box(-0.2, -0.2, 0, 0.2, 0.2, 0.03, m, { r: 0.012 }); b.cyl(0, 0, 0.03, 0.72, 0.052, r); b.lathe([[0, 0.72], [0.066, 0.72], [0.07, 0.726], [0.07, 0.742], [0.062, 0.75], [0, 0.75]], m, 0, 0, o); return; }
+  if (kind === 'window') {   // a thick post with a round bed: high enough to look over the window sill
+    b.lathe([[0, 0], [0.235, 0], [0.24, 0.006], [0.24, 0.026], [0.232, 0.034], [0, 0.034]], m, 0, 0, { along: 0, seg: 72 }); b.cyl(0, 0, 0.034, 0.74, 0.07, r); b.lathe([[0, 0.74], [0.2, 0.74], [0.214, 0.752], [0.214, 0.764], [0.206, 0.772], [0, 0.772]], m, 0, 0, { along: 0, seg: 72 });
+    b.perch.push([0, 0, bedOf(b, 0, 0, 0.772, 0.2, '#cfc5b4'), 90, ['sit', 'sleep']]); return;
+  }
+  const x = 0.27, y = 0.24; b.box(-x, -y, 0, x, y, 0.03, m, { r: 0.012 });   // tall: a cave below, a shelf in the middle, a round bed on top
+  const zc = 0.36, x0 = -x + 0.02, x1 = 0.14; b.solid(x0, -y + 0.02, 0.03, x1, y - 0.02, zc); for (const q of [x0, x1 - 0.018]) b.box(q, -y + 0.036, 0.03, q + 0.018, y - 0.02, zc - 0.02, m, { ...o, along: 'z' }); b.box(x0, y - 0.034, 0.03, x1, y - 0.02, zc - 0.02, m, o); b.box(x0 - 0.008, -y + 0.012, zc - 0.02, x1 + 0.008, y - 0.012, zc, m, { ...o, r: 0.006 });
+  front(b, m, x0, x1, 0.03, zc - 0.02, -y + 0.02, [(x0 + x1) / 2, 0.185, 0.105]); b.box(x0 + 0.02, -y + 0.04, 0.03, x1 - 0.02, y - 0.04, 0.06, cloth('#cfc5b4', 'pile'), { ...o, r: 0.012 });
+  b.cyl(0.205, 0.1, 0.03, 1.1, 0.045, r); b.cyl(-0.17, -0.1, zc, 0.7, 0.04, r); b.cyl(-0.17, 0.12, zc, 1.1, 0.04, r);
+  b.box(-x, -y + 0.02, 0.7, 0.06, 0.06, 0.725, m, { r: 0.01 }); b.box(-x + 0.02, -y + 0.04, 0.725, 0.04, 0.04, 0.742, cloth('#b9b29f', 'pile'), { ...o, r: 0.008 });
+  b.box(-x, -0.06, 1.1, x, y, 1.126, m, { r: 0.012 }); const z = bedOf(b, 0.02, 0.09, 1.126, 0.155, '#cfc5b4');
+  b.perch.push([0.02, 0.09, z, -90, ['sit', 'sleep']], [-0.105, -0.08, 0.742, -90, ['sit', 'sleep']]);
+}
+export function litterBox(b, hex, { w = 0.8, d = 0.48, h = 0.56 } = {}) {   // a closed cabinet: a ribbed door in front of the litter tray, a round way in, and air slots at the side
+  const m = wood(hex), t = 0.02, z0 = 0.07, y0 = -d / 2, mid = -0.02, o = { solid: false }; carcass(b, m, w, d, z0, h, { t });
+  b.box(-w / 2 + t, y0 + 0.012, z0 + t, mid, y0 + 0.03, h - t, m, { ...o, along: 'z' }); b.ribs(-w / 2 + t + 0.002, mid - 0.002, z0 + t + 0.003, h - t - 0.003, y0 + 0.012, m); b.box(mid, y0 + 0.004, z0 + t, mid + 0.014, d / 2 - 0.01, h - t, m, { ...o, along: 'z' });
+  front(b, m, mid + 0.014, w / 2 - t, z0 + t, h - t, y0 + 0.006, [(mid + w / 2) / 2 - 0.002, 0.285, 0.118]); b.box(mid + 0.03, y0 + 0.04, z0 + t, w / 2 - t - 0.01, d / 2 - 0.03, z0 + t + 0.008, cloth('#8b8a80', 'weave'), o);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) b.box(s * (w / 2 + 0.0004) - 0.001, -0.09, h - 0.1 - i * 0.022, s * (w / 2 + 0.0004) + 0.001, 0.09, h - 0.092 - i * 0.022, plain('#2b2622'), { ...o, r: 0.0005 });
+  b.box(-w / 2 + 0.03, y0 + 0.035, 0, w / 2 - 0.03, d / 2 - 0.02, z0, m, o); b.perch.push([0.12, 0.02, h, -90, ['sit', 'sleep']]);
+}
+export function feeder(b, hex) {   // food and water: two ceramic bowls in an oak stand, on a mat
+  const m = wood(hex), o = { solid: false }, h = 0.11; b.box(-0.29, -0.19, 0.001, 0.29, 0.12, 0.005, cloth('#8f9a80', 'weave'), { ...o, r: 0.002 }); b.box(-0.23, -0.1, h - 0.02, 0.23, 0.1, h, m, { r: 0.008, solid: false }); for (const s of [-1, 1]) b.box(s * 0.19 - 0.011, -0.085, 0.005, s * 0.19 + 0.011, 0.085, h - 0.02, m, { ...o, along: 'y' }); b.solid(-0.23, -0.1, 0, 0.23, 0.1, h + 0.02);
+  for (const s of [-1, 1]) b.lathe([[0, h - 0.004], [0.05, h - 0.004], [0.07, h + 0.004], [0.079, h + 0.026], [0.075, h + 0.028], [0.069, h + 0.018], [0.055, h + 0.004], [0, h + 0.002]], std({ color: '#efe8da', roughness: 0.35 }), s * 0.105, 0, { ...o, seg: 56, crease: 1.2 });
+  b.cyl(0.105, 0, h + 0.003, h + 0.018, 0.067, std({ color: '#aebcbc', roughness: 0.04, envMapIntensity: 1.3 }), o); const food = plain('#8a5f3d', 0.85); for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.052 * Math.sqrt(i / 46); b.mesh(new THREE.SphereGeometry(0.0058, 7, 5), food, -0.105 + Math.cos(a) * r, Math.sin(a) * r, h + 0.012 + 0.006 * (1 - i / 46) + rnd() * 0.004); }
+}
+export function towels(b, hex) {   // a rail with two towels; the wall is at y = 0, the rail 62 cm wide
+  const s = steel(), z = 0.66, o = { solid: false }; b.wall = true; b.bar([[-0.31, -0.07, z], [0.31, -0.07, z]], 0.008, s, { seg: 2 }); for (const x of [-0.3, 0.3]) { b.rod([x, -0.07, z], [x, 0, z], 0.007, s); b.mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 24), s, x, -0.004, z).rotation.x = Math.PI / 2; }
+  for (const [x, w, drop, c] of [[-0.14, 0.27, 0.6, hex], [0.16, 0.22, 0.44, '#d8cdb9']]) for (const [k, l] of [[-1, drop], [1, drop * 0.8]]) b.box(x - w / 2, -0.07 + k * 0.012 - 0.008, z - l, x + w / 2, -0.07 + k * 0.012 + 0.008, z + 0.012, cloth(c, 'pile', { bumpScale: 1.2 }), { ...o, r: 0.0075, along: 'x', puff: [0.002, 0.003, 0] });
+  b.solid(-0.31, -0.1, z - 0.6, 0.31, 0, z + 0.02);
+}
+export function shelfBooks(b) {   // the books on the two shelves over the desk (the shelves are part of the building); along x, backs towards -y
+  const o = [-0.2, 0.0]; books(b, -0.86, -0.28, o[0], 0, 0.17, 0.27); stack(b, -0.1, -0.11, 0, 4); vase(b, 'round', '#8f9a80', 0.12, -0.12, 0, 0.9); books(b, 0.3, 0.86, o[0], 0, 0.17, 0.26);
+  const z = 0.36; books(b, -0.84, -0.5, o[0], z, 0.17, 0.26); vase(b, 'tall', '#d9cfbf', -0.34, -0.12, z, 0.95); twigs(b, -0.34, -0.12, z + 0.21, 4, 0.2); books(b, -0.1, 0.42, o[0], z, 0.17, 0.27); stack(b, 0.66, -0.11, z, 3); vase(b, 'low', '#a9634a', 0.66, -0.11, z + 0.07, 0.6);
+}
+export function rungTowels(b) {   // two folded towels over a bar of the towel radiator; the bar is at zero, the front towards +y
+  for (const [x, w, l, c] of [[-0.095, 0.2, 0.52, '#8f9a80'], [0.1, 0.17, 0.4, '#e2d8c6']]) for (const [y, k] of [[0.026, 1], [-0.006, 0.6]]) b.box(x - w / 2, y - 0.009, -l * k, x + w / 2, y + 0.009, 0.018, cloth(c, 'pile', { bumpScale: 1.2 }), { solid: false, r: 0.0085, along: 'x', puff: [0.003, 0.004, 0] });
 }

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css?v=6">
+<link rel="stylesheet" href="ui.css?v=7">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
@@ -118,7 +118,7 @@
 
 <script type="importmap">
 { "imports": {
-    "./avatar.js": "./avatar.js?v=6", "./catalog.js": "./catalog.js?v=6", "./cats.js": "./cats.js?v=6", "./furniture.js": "./furniture.js?v=6", "./light.js": "./light.js?v=6", "./stock.js": "./stock.js?v=6", "./studio.js": "./studio.js?v=6", "./ui.js": "./ui.js?v=6", "./views.js": "./views.js?v=6",
+    "./avatar.js": "./avatar.js?v=7", "./catalog.js": "./catalog.js?v=7", "./cats.js": "./cats.js?v=7", "./furniture.js": "./furniture.js?v=7", "./light.js": "./light.js?v=7", "./stock.js": "./stock.js?v=7", "./studio.js": "./studio.js?v=7", "./ui.js": "./ui.js?v=7", "./views.js": "./views.js?v=7",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -129,13 +129,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadStock, packStock } from './stock.js';
-import { shades, makeSun, makeRoomLight, softShadow, makePixels } from './light.js';
+import { shades, makeSun, makeRoomLight, SURFACE, SURFACE_PARS, SURFACE_MAIN, surfaceOf, makeSurfaces, softShadow, makePixels } from './light.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { setupStudio } from './studio.js';
 import { setupViews } from './views.js';
 import { setupUI } from './ui.js';
 import { buildCat, animateCat, catDetail } from './cats.js';
-import { Build, slidingLeaf, wood, vanity, washstand, ledgeVase } from './furniture.js';
+import { Build, slidingLeaf, wood, vanity, washstand, ledgeVase, shelfBooks, rungTowels } from './furniture.js';
 
 const ROOMS = [   // spawn key, label, plan-rect names that count as this room, plan tint
   ['hall', 'Hall', ['Hall', 'Hall west', 'Corridor', 'Storage'], 'hall'],
@@ -255,6 +255,7 @@ const LAMPS = { pos: { value: six(() => new THREE.Vector3()) }, pow: { value: si
 function bakedShader(s) {   // lightmap only: drop direct lights, ambient and the environment's diffuse; keep reflections
   s.uniforms.lightMap2 = this.userData.lm2 || { value: this.lightMap };
   s.uniforms.lmMix = LM_MIX; s.uniforms.lmScale2 = LM_SCALE2;
+  for (const k of Object.keys(SURFACE)) s.uniforms[k] = SURFACE[k]; s.uniforms.surf = { value: this.userData.surf || 0 };
   s.uniforms.lampPos = LAMPS.pos; s.uniforms.lampPow = LAMPS.pow; s.uniforms.lampBox = LAMPS.box;
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLampW;')
@@ -265,7 +266,7 @@ function bakedShader(s) {   // lightmap only: drop direct lights, ambient and th
       THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_(POINT|SPOT|RECT_AREA)_LIGHTS > 0/g, '0 > 0'))   // the sun stays
     .replace('#include <lightmap_pars_fragment>',
       '#include <lightmap_pars_fragment>\nuniform sampler2D lightMap2;\nuniform float lmMix;\nuniform float lmScale2;\n' +
-      'uniform vec3 lampPos[ 6 ];\nuniform float lampPow[ 6 ];\nuniform vec4 lampBox[ 6 ];\nvarying vec3 vLampW;')
+      'uniform vec3 lampPos[ 6 ];\nuniform float lampPow[ 6 ];\nuniform vec4 lampBox[ 6 ];\nvarying vec3 vLampW;' + SURFACE_PARS)
     .replace('#include <lights_fragment_maps>',
       'irradiance = vec3( 0.0 );\n' +
       THREE.ShaderChunk.lights_fragment_maps.replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;',
@@ -276,7 +277,7 @@ function bakedShader(s) {   // lightmap only: drop direct lights, ambient and th
       '\n\t\tvec3 lv = lampPos[ i ] - vLampW; float r2 = max( dot( lv, lv ), 0.04 ); vec4 b = lampBox[ i ];' +
       '\n\t\tfloat inRoom = step( b.x, vLampW.x ) * step( vLampW.x, b.z ) * step( b.y, vLampW.z ) * step( vLampW.z, b.w );' +
       '\n\t\tirradiance += vec3( 1.0, 0.72, 0.46 ) * lampPow[ i ] * inRoom * ( max( dot( lampN, lv * inversesqrt( r2 ) ), 0.0 ) + 0.12 ) / r2;' +
-      '\n\t} }');
+      '\n\t} }' + SURFACE_MAIN);
 }
 function updateLamps() {   // follow the pieces; strength fades in with the evening mix
   const list = [], k = LM_MIX.value * LAMP_K / (4 * Math.PI);
@@ -301,6 +302,7 @@ const EVE_PIECE = new THREE.Color(0.94, 0.78, 0.6);
 function glowPiece(m) {   // the evening for a piece: warmer and darker, and its lamp shade brighter
   const t = LM_MIX.value;
   for (const { mat } of m.mats) {
+    if (mat.userData.halo) { mat.opacity = mat.userData.halo * t; continue; }
     const g = mat.userData.glow; if (g) { mat.emissiveIntensity = g[0] + (g[1] - g[0]) * t; continue; }
     if (!mat.color) continue; const d = mat.userData.day ||= { c: mat.color.toArray(), e: mat.envMapIntensity || 0 };
     if (baked) continue;   // the light of the room changes by itself
@@ -329,7 +331,7 @@ async function setEvening(on) {
   b.setAttribute('aria-pressed', on); b.textContent = on ? '☾ Evening' : '☀ Day'; hooks.changed?.('light');
 }
 const SUN = 17; let sun = null, roomLight = null, lightAt = -1;
-function freshLight() { if (roomLight) { lightAt = LM_MIX.value; moved(); roomLight(); moved(); } }   // after the walls, the floor or the hour changed
+function freshLight() { if (roomLight) { lightAt = LM_MIX.value; moved(); roomLight.fresh(); moved(); } }   // after the walls, the floor or the hour changed
 let changes = 0; const moved = () => { renderer.shadowMap.needsUpdate = true; changes++; };   // something that gives shadow has another place
 function applyDayNight(t) {   // the real-time side: lights for doors, cats and furniture, the outside, LED glow
   scene.traverse((o) => {
@@ -574,8 +576,8 @@ async function boot() {
     drawPlanBase();   // the plan needs the model's bounds, so draw it once the model is in
     goTo('living');
     $('load-msg').textContent = 'Arranging your design…';
-    const ctx = { $, canvas, camera, renderer, scene, modelRoot, meta, me, hooks, movables, perches, cats, paintMeshes, LAYOUT_KEY, FLOOR_KEY,
-      fits, placeNode, glowPiece, owner, refreshCollision, saveLayout, contactShadow, leavePerch, setPainting, setFinishes, setFloor, pick, look, ndcOf, whatAt, toggleDoor, walkTo: goWalk, stopWalk, hit, goTo, roomKey, partsAt, turnPicked, leafSeg, pickPaint, get route() { return route; }, get doors() { return doors; },
+    const ctx = { $, canvas, camera, renderer, scene, modelRoot, meta, me, hooks, SURFACE, movables, perches, cats, paintMeshes, LAYOUT_KEY, FLOOR_KEY,
+      fits, placeNode, glowPiece, owner, refreshCollision, saveLayout, contactShadow, leavePerch, settleCat: settle, wallSpot, hitWall, turnTowards, facing, setPainting, setFinishes, setFloor, pick, look, ndcOf, whatAt, toggleDoor, walkTo: goWalk, stopWalk, hit, goTo, roomKey, partsAt, turnPicked, leafSeg, pickPaint, get route() { return route; }, get doors() { return doors; },
       ROOMS, PAINTS, evening: () => eveTarget > 0.5, setEvening, pet, EYE, paintHex: () => paintHex, painting: () => painting, sound: (on) => { if (on !== soundOn) $('sound-btn').click(); }, soundOn: () => soundOn,
       roomAt, floorAt, freeSpot, bounds, savedPaint, storePaint, restorePaint, clearPaint, paintRoom, picked: () => picked,
       setViewCamera: (c, cut) => { viewCam = c || camera; cutZ = cut; },
@@ -589,7 +591,7 @@ async function boot() {
     const ui = setupUI(ctx, studio, views);
     if (studio.at) [me.x, me.y, me.yaw, me.pitch] = studio.at;
     if (location.hash === '#debug') Object.assign(window.__wt, { packStock, studio, views, ui, me, keys, ctx });
-    if (baked) { roomLight = makeRoomLight(scene, renderer, P3(8.1, 7.4, 1.5), { hide: () => [...movables.map((m) => m.node), views.avatar.root], outside: outsideMats }); freshLight(); hooks.freshLight = freshLight; }
+    if (baked) { const eyes = [P3(8.1, 7.4, 1.5), P3(4.7, 6.5, 1.4), P3(1.75, 5.6, 1.4)]; makeSurfaces(meta.walls, staticCatCols, bounds(), [[6.243, 2.177, 10.273, 10.287], [3.2, 4.14, 6.02, 8.52], [0.22, 3.25, 3.043, 7.62]], eyes); roomLight = makeRoomLight(scene, renderer, eyes, { hide: () => [...movables.map((m) => m.node), views.avatar.root], outside: outsideMats }); freshLight(); hooks.freshLight = freshLight; }
     $('load-msg').textContent = 'Preparing the light…'; await renderer.compileAsync(scene, camera).catch(() => {}); views.warm();
     $('loader').hidden = true;
     requestAnimationFrame(loop);
@@ -721,7 +723,7 @@ function setupModel(root, lightmaps = {}) {
       o.material = o.material.clone();
       Object.assign(o.material, { lightMap: lm, lightMapIntensity: Math.PI * meta.lightmaps.range, onBeforeCompile: bakedShader });
       const u = { value: lm };   // the evening map goes here once loaded (until then: the day map, so the mix is a no-op)
-      o.material.userData.lm2 = u;
+      o.material.userData.lm2 = u; o.material.userData.surf = surfaceOf(o.material.name || '');
       const lmName = Object.keys(lightmaps).find((k) => lightmaps[k] === lm);
       lmUniforms.push([lmName, u]);
       Object.assign(o.material.userData, { lmDay: lm, lmName }); bakedMats.push(o.material);   // for the white-brick set
@@ -1150,7 +1152,7 @@ function walkTo(c, x, y, goal) {
 function pickPerch(c) {   // a free spot to nap or sit on: sleeping spots and its own favourite weigh more
   const opts = []; let total = 0;
   for (const p of perches) {
-    if (p.off || p === c.lastPerch || routeTo(p).some((q) => q.taken && q.taken !== c)) continue;
+    if (p.off || p.far || p === c.lastPerch || routeTo(p).some((q) => q.taken && q.taken !== c)) continue;
     const w = (p.poses.includes('sleep') ? 2 : 1) * (p.id === c.home ? 1.5 : 1);
     opts.push([p, w]); total += w;
   }
@@ -1922,6 +1924,7 @@ function buildJoineryUI() {
     d.node.traverse((o) => { if (o.isMesh) slideParts.paper.push(o); });
     const b = new Build(); slidingLeaf(b, { w: d.length, grip: d.id === 'slide_s' ? 'n' : 's' }); b.finish(); d.node.add(b.group); slideParts.ribbed.push(b.group);
   }
+  const k = new Build(); shelfBooks(k); k.finish(); k.group.position.copy(P3(3.222, 6.5, 1.646)); k.group.rotation.y = Math.PI / 2; const tw = new Build(); rungTowels(tw); tw.finish(); tw.group.position.copy(P3(8.713, 0.296, 1.372)); for (const g of [k.group, tw.group]) { modelRoot.add(g); g.traverse((o) => { if (o.isMesh) { shades(o); joinery.mats.push({ mat: o.material }); } }); }
   const r = new Build(), oak = wood('#dfc094'); r.box(6.2435, 4.68, 2.098, 6.322, 7.035, 2.168, oak, { r: 0.004, solid: false }); r.finish(); modelRoot.add(r.group); slideParts.ribbed.push(r.group);
   for (const g of slideParts.ribbed) g.traverse((o) => { if (o.isMesh && !joinery.mats.some((e) => e.mat === o.material)) joinery.mats.push({ mat: o.material }); });
   document.querySelectorAll('#slide-opts button').forEach((b) => b.addEventListener('click', () => setSlide(b.dataset.d)));
@@ -2212,12 +2215,19 @@ const LAYOUT_KEY = 'home-studio-layout-v2',   // v2: walls moved to the measured
 const movables = [];   // {id, label, node, origin, box, parts, h, x, y, rot, mats}
 let staticCols = null, staticCatCols = null, picked = null, dragPiece = null, shadowTexture = null;
 function contactShadow(m) {   // the soft dark area below what stands on the floor or on a table
-  m.shadow?.drop?.(); m.shadow = null; moved(); if (m.h < 0.05 || !m.parts.some((p) => p[4] < 0.1)) return;
+  m.shadow?.drop?.(); m.shadow = null; moved(); if (m.wall) { m.shadow = wallShade(m); m.node.add(m.shadow); return; } if (m.h < 0.05 || !m.parts.some((p) => p[4] < 0.1)) return;
   m.shadow = softShadow(renderer, m.node, m.box, m.top ? 0.003 : 0.024); m.node.add(m.shadow);   // just above the rugs' top (0.022)
+}
+let wallDark = null;
+function wallShade(m) {   // what hangs on a wall: the soft dark area on the wall below and around it
+  if (!wallDark) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.filter = 'blur(11px)'; g.fillStyle = '#000'; g.fillRect(34, 30, 60, 42); wallDark = new THREE.CanvasTexture(cv); }
+  const [a, b, c, d] = m.box, f = ((m.front || 0) * Math.PI) / 180, across = Math.abs(Math.sin(f)) > 0.5, w = (across ? d - b : c - a) / 0.47, h = Math.max(0.36, m.h * 2.6), g = new THREE.PlaneGeometry(w, h);
+  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ name: 'shadow', map: wallDark, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 })), back = across ? [Math.sin(f) > 0 ? a : c, (b + d) / 2] : [(a + c) / 2, Math.cos(f) > 0 ? d : b];
+  o.position.set(back[0] + Math.sin(f) * 0.003, m.h * 0.5 - h * 0.16, -(back[1] - Math.cos(f) * 0.003)); o.rotation.y = f; o.raycast = () => {}; o.renderOrder = 1; o.drop = () => { g.dispose(); o.material.dispose(); }; return o;
 }
 const rotXY = (m, lx, ly, x = m.x, y = m.y, r = m.rot) => [x + lx * Math.cos(r) - ly * Math.sin(r), y + lx * Math.sin(r) + ly * Math.cos(r)];
 function partsAt(m, x = m.x, y = m.y, r = m.rot) {   // the parts on the plan: [x0, y0, x1, y1, z0, z1, cat, the four turned corners]
-  const up = m.top ? surface(m, x, y)[0] : 0;
+  const up = m.wall ? m.lift : m.top ? surface(m, x, y)[0] : 0;
   return m.parts.map(([a, b, c, d, z0, z1, cat]) => {
     const pts = [[a, b], [c, b], [c, d], [a, d]].map(([lx, ly]) => rotXY(m, lx, ly, x, y, r));
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -2231,7 +2241,6 @@ function touch(P, Q, slack) {   // do two turned rectangles overlap by more than
   }
   return true;
 }
-const STEPS = [[10, 4.42, 10.28, 4.74, 0.34], [10, 4.87, 10.28, 5.19, 0.74], [10, 5.32, 10.28, 5.64, 1.14], [10, 5.72, 10.28, 7.04, 1.79]];   // the cats' steps on the wall: low furniture fits below them
 const overlap = (p, q, s) => p[0] < q[2] - s && q[0] < p[2] - s && p[1] < q[3] - s && q[1] < p[3] - s;
 function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furniture, other pieces, doors and you
   const rects = meta.rooms.map((q) => q.rect);   // the solid parts must stay inside a room (leaves may brush a wall)
@@ -2241,9 +2250,9 @@ function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furni
   }
   const mine = partsAt(m, x, y, r);
   for (const p of mine) {
-    if (!(m.top && topAt(x, y)) && staticCols.some((q) => overlap(p, q, 0.025) && !STEPS.some((s) => overlap(q, s, 0) && p[5] < s[4]))) return 'wall/fixed furniture';
+    if (!(m.top && topAt(x, y)) && (m.wall ? meta.walls : staticCols).some((q) => overlap(p, q, 0.025))) return 'wall/fixed furniture';
     const cx = Math.max(p[0], Math.min(me.x, p[2])), cy = Math.max(p[1], Math.min(me.y, p[3]));
-    if (!hooks.ignoreMe && (me.x - cx) ** 2 + (me.y - cy) ** 2 < RADIUS * RADIUS) return 'you are standing there';
+    if (!hooks.ignoreMe && !m.wall && (me.x - cx) ** 2 + (me.y - cy) ** 2 < RADIUS * RADIUS) return 'you are standing there';
     for (const dd of doors) {
       const [hx, hy, ex, ey] = leafSeg(dd);
       for (let k = 0; k <= 8; k++) {
@@ -2252,16 +2261,47 @@ function fitsWhy(m, x, y, r) {   // inside the flat, clear of walls, fixed furni
       }
     }
   }
+  if (m.wall && !onWall(m, x, y, r)) return 'no flat wall';
   for (const o of movables) {
-    if (o === m || o.host === m) continue;   // what stands on this piece moves along
+    if (o === m || o.host === m || o.gone) continue;   // what stands on this piece moves along
     for (const q of partsAt(o)) for (const p of mine)
       if (overlap(p, q, 0.01) && p[4] < q[5] - 0.01 && q[4] < p[5] - 0.01 && touch(p[7], q[7], 0.01)) return 'other piece';
   }
   return '';
 }
 const fits = (m, x, y, r) => !fitsWhy(m, x, y, r);
+// what hangs on a wall (the cats' steps, a towel rail): m.wall, and m.lift = the height of its lower side
+const WALLS = /^(Wall |Floor tile wall|Bath wall tile)/, wallRay = new THREE.Raycaster(), facing = (m, r = m.rot) => ((m.front || 0) - 90) * (Math.PI / 180) + r;   // the direction of its front
+let fixedParts = null;
+function hitWall(x, y, z, a, far) {   // the first fixed thing from (x, y, z) in the direction a, when that is a wall
+  fixedParts ||= (() => { const l = []; modelRoot.traverse((o) => { if (!o.isMesh || /^(Outside_|shadow|Glass)/.test(o.material.name || '')) return; for (let q = o; q; q = q.parent) if (/^(Move_|Cat_|Door_curtain)/.test(q.name)) return; l.push(o); }); return l; })();
+  wallRay.set(P3(x, y, z), new THREE.Vector3(Math.cos(a), 0, -Math.sin(a))); wallRay.far = far; const h = wallRay.intersectObjects(fixedParts.filter((o) => o.visible), false)[0];
+  return h && WALLS.test(h.object.material.name || '') ? [h.point.x, -h.point.z, h.distance] : null;
+}
+function onWall(m, x, y, r) {   // a flat wall behind all four corners, between the floor and the ceiling
+  if (m.lift < 0.05 || m.lift + m.h > 2.55) return false;
+  const a = facing(m, r), c = Math.cos(a), s = Math.sin(a), pts = [[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, j]) => { const [px, py] = rotXY(m, m.box[i], m.box[j], 0, 0, r); return -px * s + py * c; }), lo = Math.min(...pts) + 0.01, hi = Math.max(...pts) - 0.01;
+  return [lo, (lo + hi) / 2, hi].every((t) => [m.lift + 0.01, m.lift + m.h - 0.01].every((z) => { const h = hitWall(x + c * 0.1 - s * t, y + s * 0.1 + c * t, z, a + Math.PI, 0.2); return h && Math.abs(h[2] - 0.1) < 0.02; }));
+}
+function wallSpot(x, y, z) {   // the wall nearest to a place in a room: [x, y, direction of the wall's front]
+  let best = null; for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2, h = hitWall(x, y, z, a, 6); if (h && (!best || h[2] < best[3])) best = [h[0], h[1], a + Math.PI, h[2]]; }
+  return best;
+}
+const turnTowards = (m, a) => Math.atan2(Math.sin(a - facing(m, 0)), Math.cos(a - facing(m, 0)));   // the rot that makes its front look in the direction a
+function slideOn(m, ndc) {   // drag over the walls; on the floor plan: along the nearest wall, at the same height
+  let to = null, lift = m.lift;
+  if (hooks.overview) { const f = floorAt(ndc); if (f && roomAt(...f)) to = wallSpot(f[0], f[1], Math.max(0.3, Math.min(2.3, m.lift + m.h / 2))); }
+  else {
+    wallRay.setFromCamera(new THREE.Vector2(...ndc), viewCam); wallRay.far = 12; hitWall(0, 0, 1, 0, 0.01); wallRay.setFromCamera(new THREE.Vector2(...ndc), viewCam); wallRay.far = 12;
+    const h = wallRay.intersectObjects(fixedParts.filter((o) => o.visible), false)[0]; if (!h || !WALLS.test(h.object.material.name || '')) return;
+    const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (Math.abs(n.y) > 0.5) return; to = [h.point.x, -h.point.z, Math.atan2(-Math.round(n.z), Math.round(n.x))]; lift = Math.round((h.point.y - m.h / 2) * 50) / 50;
+  }
+  if (!to) return; const r = turnTowards(m, to[2]), was = m.lift;
+  for (const [x, y, z] of [[to[0], to[1], lift], [to[0], to[1], was], [m.x, m.y, lift]]) { m.lift = z; if (fits(m, x, y, r)) { Object.assign(m, { x, y, rot: r }); placeNode(m); return; } } m.lift = was;
+}
 function placeNode(m) {
-  if (m.top) {
+  if (m.wall) { m.z = m.lift; m.host = null; }
+  else if (m.top) {
     const [z, on] = surface(m, m.x, m.y); m.z = z; m.host = on;
     if (on) { const c = Math.cos(on.rot), s = Math.sin(on.rot), dx = m.x - on.x, dy = m.y - on.y; m.seat = [dx * c + dy * s, dy * c - dx * s, m.rot - on.rot]; }   // its place on the piece below
   } else m.z = 0;
@@ -2269,7 +2309,7 @@ function placeNode(m) {
   moved(); m.node.position.set(m.x, m.z, -m.y); m.node.rotation.set(0, m.rot, 0); m.node.updateMatrixWorld(true);
   for (const o of movables) if (o.host === m && o !== m) { [o.x, o.y] = rotXY(m, o.seat[0], o.seat[1]); o.rot = m.rot + o.seat[2]; placeNode(o); }
   for (const p of perches) if (p.mv === m) {   // perches on this piece (sofa, bed, cat tree...) travel with it
-    p.pos = [...rotXY(m, p.local[0], p.local[1]), p.local[2]];
+    p.pos = [...rotXY(m, p.local[0], p.local[1]), p.local[2] + (m.wall ? m.lift : 0)];
     p.floor = rotXY(m, p.localFloor[0], p.localFloor[1]);
     p.heading = p.heading0 + (m.rot * 180) / Math.PI;
     const c = cats.find((k) => k.at === p && k.state === 'perched');
@@ -2291,15 +2331,28 @@ function swag(m) {   // the lamp over the table hangs on a hook; its cord runs f
 function refreshCollision() {   // the player, the door prompts and the cats' walking grid see the pieces where they are
   for (const m of movables) if (m.top && m.z !== surface(m, m.x, m.y)[0]) placeNode(m);   // the piece below went away or changed
   const dyn = movables.flatMap((m) => partsAt(m));
-  colliders = staticCols.concat(dyn.map((p) => p.slice(0, 4)));
+  colliders = staticCols.concat(dyn.filter((p) => p[4] < 1.7).map((p) => p.slice(0, 4)));   // you walk below a high shelf
   meta.cat_collision = staticCatCols.concat(dyn.filter((p) => p[6]).map((p) => p.slice(0, 4)));
-  if (grid) buildGrid();
+  if (grid) { buildGrid(); linkSteps(); }
+}
+const HOP = [0.98, 0.74];   // how far and how high a cat jumps from one place to the next
+function linkSteps() {   // which way the cats climb to each step on a wall: from the floor when it is low, or from a place close to it
+  const all = perches.filter((p) => !p.off), done = all.filter((p) => !p.mv?.wall), open = all.filter((p) => p.mv?.wall);
+  for (const p of open) {
+    p.via = null; p.far = true; if (p.pos[2] > 0.85) continue; const a = facing(p.mv);
+    for (const t of [0, 0.3, -0.3, 0.6, -0.6]) { const x = p.pos[0] + Math.cos(a) * 0.42 - Math.sin(a) * t, y = p.pos[1] + Math.sin(a) * 0.42 + Math.cos(a) * t; if (isFree(...cellOf(x, y))) { p.floor = [x, y]; p.far = false; done.push(p); break; } }
+  }
+  for (let i = 0; i < done.length; i++) for (const p of open) {
+    const q = done[i], up = p.pos[2] - q.pos[2]; if (!p.far || up > HOP[1] || up < -0.6 || Math.hypot(p.pos[0] - q.pos[0], p.pos[1] - q.pos[1]) > HOP[0] || (roomAt(...q.floor) !== roomAt(p.pos[0] + Math.cos(facing(p.mv)) * 0.2, p.pos[1] + Math.sin(facing(p.mv)) * 0.2) && q.mv?.id !== p.mv.id)) continue;
+    p.via = q.id; p.floor = q.floor; p.far = false; done.push(p);
+  }
+  for (const c of cats) if (c.at?.far && c.state === 'perched') leavePerch(c, 'rest');
 }
 function saveLayout() {
   const out = {};
   for (const m of movables)
-    if (!m.added && (Math.hypot(m.x - m.origin[0], m.y - m.origin[1]) > 0.005 || Math.abs(m.rot) > 1e-3))
-      out[m.id] = [+m.x.toFixed(3), +m.y.toFixed(3), Math.round((m.rot * 180) / Math.PI)];
+    if (!m.added && (Math.hypot(m.x - m.origin[0], m.y - m.origin[1]) > 0.005 || Math.abs(m.rot) > 1e-3 || (m.wall && Math.abs(m.lift - m.lift0) > 0.005)))
+      out[m.id] = [+m.x.toFixed(3), +m.y.toFixed(3), Math.round((m.rot * 180) / Math.PI), ...(m.wall ? [+m.lift.toFixed(3)] : [])];
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(out)); } catch (_) {}
   hooks.save?.();
 }
@@ -2309,7 +2362,15 @@ const LOOSE = [
   { id: 'pendant', label: 'Pendant lamp', origin: [8.423, 5.973], box: [-0.22, -0.22, 0.22, 0.22], h: 2.6, from: { 'Black metal': [1.4, 2.61], 'LED warm': [1.4, 1.6] } },
   { id: 'plant_kitchen', label: 'Small plant', origin: [7.713, 3.997], box: [-0.09, -0.09, 0.09, 0.09], reach: 0.36, top: true, up: 0.96, h: 0.47, from: { 'Plant leaf': [0.955, 1.6], 'Plant leaf light': [0.955, 1.6], Pot: [0.955, 1.3], Soil: [0.955, 1.3], Walnut: [1.07, 1.4] } },
   { id: 'rug_bedroom', label: 'Rug', origin: [1.98, 5.67], box: [-0.86, -1.2, 0.86, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
-  { id: 'rug_study', label: 'Rug', origin: [4.65, 6.59], box: [-0.6, -1.2, 0.6, 1.2], h: 0.02, from: { Rug: [0, 0.05] } }];
+  { id: 'rug_study', label: 'Rug', origin: [4.65, 6.59], box: [-0.6, -1.2, 0.6, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
+  { id: 'step1', label: 'Cat step', origin: [10.267, 4.5775], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.35, h: 0.15, cut: [10.01, 4.417, 10.2735, 4.737], from: { 'Oak furniture Y': [0.34, 0.51], 'Black metal': [0.34, 0.51] } },
+  { id: 'step2', label: 'Cat step', origin: [10.267, 5.027], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.75, h: 0.15, cut: [10.01, 4.867, 10.2735, 5.187], from: { 'Oak furniture Y': [0.74, 0.91], 'Black metal': [0.74, 0.91] } },
+  { id: 'step3', label: 'Cat step', origin: [10.267, 5.477], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 1.15, h: 0.15, cut: [10.01, 5.317, 10.2735, 5.637], from: { 'Oak furniture Y': [1.14, 1.31], 'Black metal': [1.14, 1.31] } },
+  { id: 'step4', label: 'Cat step', origin: [10.267, 6.377], box: [-0.246, -0.65, 0, 0.65], wall: true, up: 1.8, h: 0.15, cut: [10.01, 5.717, 10.2735, 7.037], from: { 'Oak furniture Y': [1.79, 1.96], 'Black metal': [1.79, 1.96] } },
+  { id: 'step5', label: 'Cat step', origin: [6.014, 7.563], box: [-0.245, -0.15, 0, 0.15], wall: true, up: 1.3, h: 0.15, cut: [5.76, 7.403, 6.0185, 7.723], from: { 'Oak furniture Y': [1.29, 1.46], 'Black metal': [1.29, 1.46] } },
+  { id: 'step6', label: 'Cat step', origin: [6.014, 7.963], box: [-0.245, -0.2, 0, 0.2], wall: true, up: 1.7, h: 0.15, cut: [5.76, 7.753, 6.0185, 8.173], from: { 'Oak furniture Y': [1.69, 1.86], 'Black metal': [1.69, 1.86] } },
+  { id: 'study_books', drop: true, origin: [3.32, 6.52], box: [0, 0, 0, 0], cut: [3.222, 5.68, 3.43, 7.35], h: 0, from: Object.fromEntries(['Black metal', 'Cushion sage', 'Front door', 'Linen', 'Walnut', 'White gloss', 'White matt', 'Dark glass'].map((k) => [k, [1.643, 2.29]])) },
+  { id: 'bath_towel', drop: true, origin: [8.71, 0.3], box: [0, 0, 0, 0], cut: [8.5, 0.285, 8.92, 0.33], h: 0, from: { Linen: [0.79, 1.4] } }];   // drop: not in the studio; shelfBooks() and rungTowels() take their place
 function loosen(root) {
   root.updateMatrixWorld(true);
   for (const { from, ...d } of LOOSE) {
@@ -2317,7 +2378,7 @@ function loosen(root) {
     root.traverse((o) => { if (o.isMesh && from[o.material.name]) { let q = o; while (q && !/^(Move_|Door_|Opt_|Outside)/.test(q.name)) q = q.parent; if (!q) found.push(o); } });
     for (const o of found) {
       const g = o.geometry, p = g.attributes.position, ix = g.index, [z0, z1] = from[o.material.name], take = [], keep = []; if (!ix) continue;
-      const inside = (i) => { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x - ox) < (d.reach || d.box[2] + 0.03) && Math.abs(-v.z - oy) < (d.reach || d.box[3] + 0.03) && v.y > z0 && v.y < z1; };
+      const inside = (i) => { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (d.cut) return v.x > d.cut[0] && v.x < d.cut[2] && -v.z > d.cut[1] && -v.z < d.cut[3] && v.y > z0 && v.y < z1; return Math.abs(v.x - ox) < (d.reach || d.box[2] + 0.03) && Math.abs(-v.z - oy) < (d.reach || d.box[3] + 0.03) && v.y > z0 && v.y < z1; };
       for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; (t.every(inside) ? take : keep).push(...t); }
       if (!take.length) continue;
       const pos = [], nor = [], uv = [], n = new THREE.Vector3();
@@ -2326,8 +2387,8 @@ function loosen(root) {
       g.setIndex(keep);
       node.add(new THREE.Mesh(q, new THREE.MeshStandardMaterial({ name: m.name, color: m.color, map: m.map, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, envMapIntensity: 0.32 })));
     }
-    if (!node.children.length) continue;
-    root.add(node); meta.movables.push({ ...d, node: node.name, parts: [] });
+    if (!node.children.length || d.drop) continue;
+    root.add(node); meta.movables.push({ ...d, node: node.name, parts: d.wall ? [[...d.box, 0, d.h, 0]] : [] });
   }
 }
 const owner = (o, m) => Object.defineProperty(o.userData, 'movable', { value: m, configurable: true, writable: true });   // not enumerable: a copy of the mesh must not try to copy the piece
@@ -2335,14 +2396,15 @@ const TOPS = [[7.475, 2.2, 8.07, 4.385, 0.96]];   // the free end of the kitchen
 const topAt = (x, y) => TOPS.find((t) => x > t[0] && x < t[2] && y > t[1] && y < t[3]);
 function surface(m, x, y) {   // where a small piece (a lamp, a vase) stands: on the highest piece below it, or on the floor
   let z = topAt(x, y)?.[4] || 0, on = null;
-  for (const o of movables) if (o !== m && !o.top && !o.gone) for (const p of partsAt(o)) if (x > p[0] && x < p[2] && y > p[1] && y < p[3] && p[5] > z && p[5] < 1.3) { z = p[5]; on = o; }
+  for (const o of movables) if (o !== m && !o.top && !o.wall && !o.gone) for (const p of partsAt(o)) if (x > p[0] && x < p[2] && y > p[1] && y < p[3] && p[5] > z && p[5] < 1.3) { z = p[5]; on = o; }
   return [z, on];
 }
 function setupMovables(root) {   // before setupCats: the cats' first walking grid must see the furniture
-  staticCols = meta.collision; staticCatCols = meta.cat_collision || meta.collision; loosen(root);
+  const STEPS = [[10, 4.42, 10.272, 5.64], [5.75, 7.4, 6.018, 8.18]], own = (q) => STEPS.some((s) => q[0] > s[0] && q[1] > s[1] && q[2] < s[2] && q[3] < s[3]);   // the cats' steps are loose pieces now
+  staticCols = meta.collision.filter((q) => !own(q)); staticCatCols = (meta.cat_collision || meta.collision).filter((q) => !own(q)); loosen(root);
   for (const d of meta.movables || []) {
     const node = root.getObjectByName(d.node); if (!node) continue;
-    const m = { ...d, node, x: d.origin[0], y: d.origin[1], rot: 0, mats: [] };
+    const m = { ...d, node, x: d.origin[0], y: d.origin[1], rot: 0, mats: [], front: d.wall ? -90 : 0, lift: d.up || 0, lift0: d.up || 0 };
     node.traverse((o) => {
       if (!o.isMesh) return;
       o.material = o.material.clone();   // own materials, so the selection tint only marks this piece
@@ -2357,19 +2419,21 @@ function setupMovables(root) {   // before setupCats: the cats' first walking gr
   try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}; } catch (_) {}
   for (const m of movables) {
     const s = saved[m.id];
-    if (s) { m.x = s[0]; m.y = s[1]; m.rot = ((s[2] || 0) * Math.PI) / 180; }
+    if (s) { m.x = s[0]; m.y = s[1]; m.rot = ((s[2] || 0) * Math.PI) / 180; if (m.wall) m.lift = s[3] ?? m.lift0; }
     placeNode(m);
   }
   refreshCollision();
 }
+const ON_STEP = { shelf_l1: 'step1', shelf_l2: 'step2', shelf_l3: 'step3', walkway: 'step4', walkway_end: 'step4', shelf_s1: 'step5', shelf_s2: 'step6' };
 function attachPerches() {   // after setupCats: perches that stand on a piece ("on": id) move with it
   for (const p of perches) {
-    const m = movables.find((k) => k.id === p.on); if (!m) continue;
+    const m = movables.find((k) => k.id === (p.on || ON_STEP[p.id])); if (!m) continue;
     const [ox, oy] = m.origin;
-    p.mv = m; p.local = [p.pos[0] - ox, p.pos[1] - oy, p.pos[2]]; p.localFloor = [p.floor[0] - ox, p.floor[1] - oy];
+    p.mv = m; p.local = [p.pos[0] - ox, p.pos[1] - oy, p.pos[2] - (m.wall ? m.lift0 : 0)]; p.localFloor = [p.floor[0] - ox, p.floor[1] - oy];
     p.heading0 = p.heading;
   }
   for (const m of movables) placeNode(m);
+  linkSteps();
 }
 function tint(m, on) {
   for (const { mat, emissive } of m.mats) if (emissive) mat.emissive.copy(on ? new THREE.Color(0x28405a) : emissive);
@@ -2380,14 +2444,14 @@ function pick(m) {
   hooks.pick?.(m);
 }
 function turnPicked(dir, by = TURN) {
-  if (!picked) return false;
+  if (!picked || picked.wall) return false;   // the wall gives the direction
   const r = picked.rot + dir * by;
   if (!fits(picked, picked.x, picked.y, r)) return false;
   picked.rot = Math.atan2(Math.sin(r), Math.cos(r)); placeNode(picked); refreshCollision(); saveLayout(); return true;
 }
 function resetLayout() {
   hooks.reset?.();
-  for (const m of movables) { m.x = m.origin[0]; m.y = m.origin[1]; m.rot = 0; placeNode(m); }
+  for (const m of movables) { m.x = m.origin[0]; m.y = m.origin[1]; m.rot = 0; if (m.wall) m.lift = m.lift0; placeNode(m); }
   refreshCollision(); saveLayout(); pick(null);
 }
 const moveRay = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), floorHit = new THREE.Vector3();
@@ -2410,7 +2474,7 @@ function whatAt(ndc) {   // the first thing under the pointer: { kind, piece, do
 canvas.addEventListener('pointerdown', (e) => {   // capture phase: runs before the look / paint / pet handlers
   if (painting || hooks.hanging || (!picked && !hooks.overview) || e.button > 0) return;
   const ndc = ndcOf(e), w = whatAt(ndc), m = w?.piece; if (!m || (m !== picked && !hooks.overview)) return;
-  const f = floorAt(ndc); if (!f) return;
+  const f = floorAt(ndc) || (m.wall ? [m.x, m.y] : null); if (!f) return;
   e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true });
   dragPiece = { m, id: e.pointerId, off: [m.x - f[0], m.y - f[1]], from: [e.clientX, e.clientY], moved: false };
 }, true);
@@ -2418,6 +2482,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!dragPiece || e.pointerId !== dragPiece.id) return;
   e.stopImmediatePropagation();
   if (!dragPiece.moved && Math.hypot(e.clientX - dragPiece.from[0], e.clientY - dragPiece.from[1]) < 5) return;
+  if (dragPiece.m.wall) { dragPiece.moved = true; slideOn(dragPiece.m, ndcOf(e)); return; }
   const f = floorAt(ndcOf(e)), m = dragPiece.m; if (!f) return; dragPiece.moved = true;
   const tx = f[0] + dragPiece.off[0], ty = f[1] + dragPiece.off[1];
   // slide along whatever blocks it: try the full move, then each axis on its own
@@ -2608,6 +2673,7 @@ function loop(now) {
   }
   updateDoorPrompt();
   updateLamps();
+  roomLight?.later();
   updateCats(dt);
   placeCamera();
   updateRoomLabel();
