@@ -1,6 +1,7 @@
 // Home studio, the logic: replace, recolour, scale and add furniture, hang your own artwork, switch and compare styles, keep versions.
 // index.html owns the walk-through and calls setupStudio() once. ui.js shows the panels and calls the functions that this file returns.
 import * as THREE from 'three';
+import { shades } from './light.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { TONES, CATALOG, ORIGINAL, SETS, STYLES, PALETTES, POSTERS, poster } from './catalog.js';
@@ -87,7 +88,7 @@ export async function setupStudio(ctx) {
     m.node.add(b.group); m.custom = b.group; m.mats = []; m.top = b.top;
     b.group.traverse((o) => {
       if (!o.isMesh) return;
-      ctx.owner(o, m); o.castShadow = o.receiveShadow = false;
+      ctx.owner(o, m); shades(o);
       for (const mat of [].concat(o.material)) m.mats.push({ mat, emissive: mat.emissive ? mat.emissive.clone() : null });
     });
     m.parts = b.parts.map((p) => [...turnRect(p.slice(0, 4), q), ...p.slice(4)]);
@@ -101,7 +102,7 @@ export async function setupStudio(ctx) {
     if (m.custom) { m.node.remove(m.custom); if (!m.copied) m.custom.traverse((o) => o.geometry?.dispose()); m.custom = null; }
     for (const o of m.meshes) { o.visible = !hideOriginal; if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }
     m.node.scale.setScalar(1); m.k = 1; m.dyed = false;
-    if (m.shadow) { m.node.remove(m.shadow); m.shadow = null; }
+    if (m.shadow) { m.node.remove(m.shadow); m.shadow.drop?.(); m.shadow = null; }
     m.gone = false; m.top = false; m.host = null; if (!hideOriginal) m.top = !!m.was?.top;
     if (!hideOriginal) {
       Object.assign(m, { parts: m.was.parts, box: m.was.box, h: m.was.h, mats: m.was.mats, lampAt: null });
@@ -133,13 +134,18 @@ export async function setupStudio(ctx) {
   function refresh() { ctx.refreshCollision(); ctx.saveLayout(); }
   const groupOf = (m) => (SETS.find((s) => s.includes(m.id)) || [m.id]).map((id) => movables.find((k) => k.id === id)).filter(Boolean);
 
+  function keepOn(q, k, [sx, sy, turn]) {   // k has another size: the small piece q stays on it, not beside it
+    const c = Math.cos(turn), s = Math.sin(turn), [a, b, d, e] = q.box, xs = [], ys = []; for (const [x, y] of [[a, b], [d, b], [d, e], [a, e]]) { xs.push(x * c - y * s); ys.push(x * s + y * c); }
+    const inside = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v))), x = inside(sx, k.box[0] - Math.min(...xs), k.box[2] - Math.max(...xs)), y = inside(sy, k.box[1] - Math.min(...ys), k.box[3] - Math.max(...ys)), C = Math.cos(k.rot), S = Math.sin(k.rot);
+    Object.assign(q, { x: k.x + x * C - y * S, y: k.y + x * S + y * C, rot: k.rot + turn }); ctx.placeNode(q);
+  }
   async function replace(m, o) {   // o = null: the original piece back
     const list = m.added || o?.alone ? [m] : groupOf(m), before = list.map((k) => ({ k, x: k.x, y: k.y, rot: k.rot, o: choice(k), gone: k.gone }));
     try {
       for (const k of list) {
-        if (k.gone && k !== m) continue;
+        if (k.gone && k !== m) continue; const on = movables.filter((q) => q.host === k).map((q) => [q, [...q.seat]]);
         await show(k, o); if (!settle(k)) throw new Error('it does not fit here; move other furniture first');
-        ctx.placeNode(k); ctx.refreshCollision();
+        ctx.placeNode(k); for (const [q, seat] of on) keepOn(q, k, seat); ctx.refreshCollision();
       }
     } catch (err) {
       for (const b of before) { await show(b.k, b.o); if (b.gone) takeAway(b.k); Object.assign(b.k, { x: b.x, y: b.y, rot: b.rot }); ctx.placeNode(b.k); }
@@ -262,6 +268,7 @@ export async function setupStudio(ctx) {
     for (const m of movables) ctx.placeNode(m);
     ctx.refreshCollision();
   }
+  for (const [id, y0, y] of [['add_home_pc', 7.6, 7.45], ['add_home_lamp4', 7.2, 7.15]]) { const a = state.added.find((q) => q.id === id); if (a && a.y === y0) a.y = y; }   // saved with the wider desk of 2026-12-16
   await loadPieces(read(ctx.LAYOUT_KEY, {}), false);
 
   // ---------- what the side panel asks for
@@ -495,7 +502,7 @@ export async function setupStudio(ctx) {
     return [{ style: key, pieces: s.pieces || {}, layout: s.layout || {}, art, prints: pr, paint: {}, floor: s.floor || ctx.meta.floor_default }, { fit: true, rooms: s.paint }];
   }
   const stand = () => { [me.x, me.y] = ctx.freeSpot(me.x, me.y); };   // out of a piece that now stands where you are
-  const useStyle = (key) => queue(async () => { await applyLive(...styleState(key)); stand(); commit(); say(`${STYLES[key].name} is in place.`); });
+  const useStyle = (key) => queue(async () => { const end = ctx.hooks.dissolve?.(); try { await applyLive(...styleState(key)); stand(); ctx.hooks.freshLight?.(); } finally { end?.(); } commit(); say(`${STYLES[key].name} is in place.`); });
   const travel = (from, to) => queue(async () => {
     if (!from.length) return; to.push(last); last = from.pop(); await applyLive(JSON.parse(last)); stand(); step();
   });
@@ -591,7 +598,7 @@ export async function setupStudio(ctx) {
   async function exportModel() {   // the apartment with your furniture as one .glb file, without the surroundings
     say('Making the 3D file. This takes a moment.'); await pause(60);
     const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js'), out = [];
-    modelRoot.traverse((o) => { if (o.visible && (/^Outside_/.test(o.name) || o.isReflector || o === o.parent?.userData?.shadow)) { o.visible = false; out.push(o); } });
+    modelRoot.traverse((o) => { if (o.visible && (/^Outside_/.test(o.name) || o.isReflector || o.material?.name === 'shadow')) { o.visible = false; out.push(o); } });
     try {
       const data = await new GLTFExporter().parseAsync([modelRoot, artGroup], { binary: true, onlyVisible: true, maxTextureSize: 1024 });
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' })); a.download = 'liendenhof.glb'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);

@@ -8,10 +8,12 @@ const CUT = 2.45;   // the walls are cut at this height (m), above the tall cupb
 export function setupViews(ctx) {
   const { $, meta, scene, renderer, modelRoot, canvas, camera, me, hooks } = ctx;
   const cam = new THREE.PerspectiveCamera(28, 1, 0.5, 150); cam.rotation.order = 'YXZ';
-  const [x0, y0, x1, y1] = ctx.bounds(), clip = [new THREE.Plane(new THREE.Vector3(0, -1, 0), CUT)];
+  const [x0, y0, x1, y1] = ctx.bounds(), cut = renderer.clippingPlanes[0];
   const target = new THREE.Vector3(), paper = new THREE.Color(0xd9dbd3);
   let mode = 'first', walkMode = 'first', flat = true, yaw = 0, pitch = 1, dist = 20, aim = null, hidden = [], sky = null, clock = 0;
-  let fov = 0, back = 2.5, reach = 2.5;   // zoom: the lens in first person, the distance in third person
+  const want = { yaw: 0, pitch: 1, dist: 20 };   // the plan camera moves softly to this
+  let grip = null, pinch = 0;   // grip: the place on the floor that stays under the pointer during a zoom
+  let fov = 0, back = 2.5, backWant = 2.5, reach = 2.5;   // zoom: the lens in first person, the distance in third person
 
   // ---------- what only a floor plan shows: the cut surface of the walls, and a light skin on the outside
   const caps = new THREE.Group(); caps.visible = false; scene.add(caps);
@@ -61,26 +63,25 @@ export function setupViews(ctx) {
   // ---------- switching
   function fit() {   // the whole apartment in view, clear of the controls, whatever the shape of the window
     const aspect = canvas.clientWidth / canvas.clientHeight, half = Math.tan((cam.fov * Math.PI) / 360), w = x1 - x0 + 1, h = y1 - y0 + 1;
-    dist = Math.max(h / (2 * half), w / (2 * half * aspect)) * (flat ? 1.34 : 1.2);
-    target.set((x0 + x1) / 2, 0, -(y0 + y1) / 2 + (flat ? h * 0.06 : 0)); aim = null;
+    want.dist = Math.max(h / (2 * half), w / (2 * half * aspect)) * (flat ? 1.34 : 1.2);
+    aim = new THREE.Vector3((x0 + x1) / 2, 0, -(y0 + y1) / 2 + (flat ? h * 0.06 : 0)); grip = null;
   }
-  function plan(toFlat) { flat = toFlat; yaw = flat ? 0 : -0.5; pitch = flat ? Math.PI / 2 : 0.95; labels.hidden = mode !== 'plan' || !flat; fit(); hooks.changed?.('view'); }
+  function plan(toFlat) { flat = toFlat; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); want.yaw = flat ? 0 : -0.5; want.pitch = flat ? Math.PI / 2 : 0.95; labels.hidden = mode !== 'plan' || !flat; fit(); hooks.changed?.('view'); }
   function set(next) {
     if (next === mode) return;
-    const over = next === 'plan', was = mode === 'plan'; mode = next; hooks.overview = over; if (!over) walkMode = next;
-    canvas.classList.add('fade'); setTimeout(() => canvas.classList.remove('fade'), 120);
+    const end = hooks.dissolve?.(), over = next === 'plan', was = mode === 'plan'; mode = next; hooks.overview = over; if (!over) walkMode = next;
     if (over && !was) {
-      hidden = []; modelRoot.traverse((o) => { if (/^(Ceiling|Outside_)/.test(o.name) && o.visible) { o.visible = false; hidden.push(o); } });
+      hidden = []; modelRoot.traverse((o) => { if (/^Outside_/.test(o.name) && o.visible) { o.visible = false; hidden.push(o); } });
       sky = [scene.background, scene.backgroundIntensity]; scene.background = paper;
     }
     if (!over && was) { for (const o of hidden) o.visible = true; [scene.background, scene.backgroundIntensity] = sky; }
-    renderer.clippingPlanes = over ? clip : [];
+    cut.constant = over ? CUT : 1000;   // this also cuts the ceiling away; its shadow stays
     caps.visible = here.visible = over; mark.visible = false;
     $('stage').classList.toggle('overview', over);
     ctx.setViewCamera(over ? cam : null, over ? CUT : Infinity);
-    if (over) plan(flat); else { labels.hidden = true; reach = back; }
+    if (over) { plan(flat); target.copy(aim); aim = null; dist = want.dist * 0.82; yaw = want.yaw - (flat ? 0 : 0.35); pitch = want.pitch - (flat ? 0 : 0.2); } else { labels.hidden = true; back = backWant; reach = back * 0.6; }   // it starts close by and moves out
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === next);
-    hooks.changed?.('view');
+    hooks.changed?.('view'); end?.();
   }
 
   // ---------- cameras
@@ -103,23 +104,25 @@ export function setupViews(ctx) {
   hooks.camera = () => {   // after index.html put the camera at your eyes
     if (mode !== 'third') return;
     const tilt = Math.max(-0.9, Math.min(0.5, me.pitch)), flatBack = Math.cos(tilt) * back, side = Math.min(0.32, back * 0.13), c = Math.cos(me.yaw), s = Math.sin(me.yaw);
-    const bx = me.x - c * flatBack + s * side, by = me.y - s * flatBack - c * side, want = back * wallDistance(me.x, me.y, bx, by);
-    reach = want < reach ? want : reach + (want - reach) * 0.08;
+    const bx = me.x - c * flatBack + s * side, by = me.y - s * flatBack - c * side, free = back * wallDistance(me.x, me.y, bx, by);
+    reach = free < reach ? free : reach + (free - reach) * 0.08;
     const k = reach / back;
     camera.position.set(me.x + (bx - me.x) * k, Math.min(2.42, Math.max(0.25, 1.5 + 0.22 * k - Math.sin(tilt) * reach)), -(me.y + (by - me.y) * k));
     camera.rotation.set(tilt - 0.08, me.yaw - Math.PI / 2, 0);
   };
   hooks.frame = (dt = 0) => {   // each frame, before the render
-    clock += dt; avatar.update(me, dt || 1e-4, clock);
+    clock += dt; avatar.update(me, dt || 1e-4, clock); const ease = 1 - Math.exp(-dt * 9);
+    back += (backWant - back) * ease; const lensWant = fov || (canvas.clientWidth < canvas.clientHeight ? 80 : 70); if (Math.abs(camera.fov - lensWant) > 0.02) { hooks.fov = camera.fov += (lensWant - camera.fov) * ease; camera.updateProjectionMatrix(); }
     avatar.root.visible = mode === 'plan' || (mode === 'third' && reach > 0.62);
     const r = ctx.route; goal.visible = !!r; if (r) { const e = r.path[r.path.length - 1]; goal.position.set(e[0], 0.026, -e[1]); goal.scale.setScalar((mode === 'plan' ? 1.7 : 1) * (1 + 0.12 * Math.sin(clock * 5))); if (mark.visible && Math.hypot(mark.position.x - e[0], mark.position.z + e[1]) < 0.3) mark.visible = false; }
     if (mode !== 'plan') return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
     if (Math.abs(cam.aspect - aspect) > 1e-3) { cam.aspect = aspect; fit(); }
     if (aim) { target.lerp(aim, 1 - Math.exp(-dt * 6)); if (target.distanceTo(aim) < 0.01) aim = null; }
-    const c = Math.cos(pitch);
-    cam.position.set(target.x + dist * Math.sin(yaw) * c, dist * Math.sin(pitch), target.z + dist * Math.cos(yaw) * c);
-    cam.rotation.set(-pitch, yaw, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    yaw += (want.yaw - yaw) * ease; pitch += (want.pitch - pitch) * ease; dist += (want.dist - dist) * ease;
+    const put = () => { const c = Math.cos(pitch); cam.position.set(target.x + dist * Math.sin(yaw) * c, dist * Math.sin(pitch), target.z + dist * Math.cos(yaw) * c); cam.rotation.set(-pitch, yaw, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
+    put();
+    if (grip) { const g = ground(grip.ndc); if (g) { target.x = Math.min(x1, Math.max(x0, target.x + grip.at.x - g.x)); target.z = Math.min(-y0, Math.max(-y1, target.z + grip.at.z - g.z)); put(); } if (Math.abs(want.dist - dist) < 0.01) grip = null; }
     here.position.set(me.x, 0.03, -me.y); here.rotation.y = me.yaw;
     renderer.toneMappingExposure = 0.62;   // one exposure for all rooms together
     if (flat) for (const b of labels.children) {
@@ -127,21 +130,32 @@ export function setupViews(ctx) {
       b.style.transform = `translate(-50%, -50%) translate(${((p.x + 1) / 2) * canvas.clientWidth}px, ${((1 - p.y) / 2) * canvas.clientHeight}px)`;
     }
   };
+  const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ground = (ndc) => { ray.setFromCamera(new THREE.Vector2(...ndc), cam); return ray.ray.intersectPlane(floor, new THREE.Vector3()); };
   hooks.look = (dx, dy) => {
-    if (mode !== 'plan') return false;
+    if (pinch) return true;
+    if (mode !== 'plan') return false; grip = null;
     const k = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / canvas.clientHeight; aim = null;   // k = metres for each pixel
     if (flat) { target.x = Math.min(x1, Math.max(x0, target.x - dx * k)); target.z = Math.min(-y0, Math.max(-y1, target.z - dy * k)); }
-    else { yaw -= dx * 0.005; pitch = Math.min(1.5, Math.max(0.35, pitch + dy * 0.005)); }
+    else { want.yaw -= dx * 0.005; want.pitch = Math.min(1.5, Math.max(0.35, want.pitch + dy * 0.005)); }
     return true;
   };
-  const lens = () => { hooks.fov = fov || 0; camera.fov = fov || (canvas.clientWidth < canvas.clientHeight ? 80 : 70); camera.updateProjectionMatrix(); };
-  function zoom(step) {   // step > 0 = closer
-    if (mode === 'plan') dist = Math.min(45, Math.max(4, dist * Math.pow(0.9, step)));
-    else if (mode === 'third') back = Math.min(4.5, Math.max(1.1, back * Math.pow(0.9, step)));
-    else { fov = Math.min(88, Math.max(30, camera.fov * Math.pow(0.94, step))); lens(); }
+  function zoom(step, e = null) {   // step > 0 = closer; e: the pointer, the place below it stays below it
+    if (mode === 'plan') {
+      const ndc = e && ctx.ndcOf(e), at = ndc && ground(ndc); grip = at ? { ndc, at } : null; if (at) aim = null;
+      want.dist = Math.min(45, Math.max(3.4, want.dist * Math.pow(0.88, step)));
+    } else if (mode === 'third') backWant = Math.min(4.5, Math.max(1.1, backWant * Math.pow(0.9, step)));
+    else fov = Math.min(88, Math.max(30, (fov || camera.fov) * Math.pow(0.94, step)));
   }
-  function reset() { if (mode === 'plan') return plan(flat); me.pitch = -0.05; if (mode === 'third') back = 2.5; else { fov = 0; lens(); } }
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? -1 : 1); }, { passive: false });
+  function reset() { if (mode === 'plan') return plan(flat); me.pitch = -0.05; if (mode === 'third') backWant = 2.5; else fov = 0; }
+  const wheel = (e) => { e.preventDefault(); const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1) * (e.ctrlKey ? 4 : 1); zoom(-Math.max(-1.6, Math.min(1.6, d / 90)), e); };   // a wheel, or two fingers on a touchpad
+  for (const o of [canvas, labels]) o.addEventListener('wheel', wheel, { passive: false });
+  const touch = new Map(), apart = () => { const [a, b] = [...touch.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };   // two fingers on a touch screen
+  canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 2) pinch = apart(); }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touch.has(e.pointerId)) return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size !== 2 || !pinch) return;
+    const now = apart(), [a, b] = [...touch.values()]; zoom(Math.log(now / pinch) / (mode === 'plan' ? 0.128 : 0.062), { clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }); pinch = now;
+  }, true);
+  for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, (e) => { touch.delete(e.pointerId); if (touch.size < 2) pinch = 0; }, true);
   hooks.toWalk = () => set(walkMode);
 
   // ---------- the mark on the floor under the pointer: a place in sight that you can stand on
@@ -155,7 +169,11 @@ export function setupViews(ctx) {
   });
   canvas.addEventListener('pointerleave', () => { mark.visible = false; });
 
+  function warm() {   // draw everything one time while the page still loads: the first look at another room or at the plan is then smooth
+    const c = new THREE.PerspectiveCamera(60, 1, 0.1, 200), p = camera.position.clone(); c.position.set((x0 + x1) / 2, 16, -(y0 + y1) / 2); c.rotation.set(-Math.PI / 2, 0, 0); c.updateMatrixWorld();
+    const shown = [caps, here, avatar.root].filter((o) => !o.visible); for (const o of shown) o.visible = true; renderer.render(scene, c); for (const o of shown) o.visible = false; camera.position.copy(p);
+  }
   const project = (x, y, z = 0) => { const v = new THREE.Vector3(x, z, -y).project(mode === 'plan' ? cam : camera); return [((v.x + 1) / 2) * canvas.clientWidth, ((1 - v.y) / 2) * canvas.clientHeight, v.z]; };
   const centreOn = (x, y) => { aim = new THREE.Vector3(x, 0, -y); };
-  return { set, plan, zoom, reset, project, centreOn, mode: () => mode, walkMode: () => walkMode, flat: () => flat, avatar };
+  return { set, plan, warm, zoom, reset, project, centreOn, mode: () => mode, walkMode: () => walkMode, flat: () => flat, avatar };
 }

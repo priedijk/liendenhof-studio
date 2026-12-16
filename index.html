@@ -9,11 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="ui.css?v=6">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
   <canvas id="view" tabindex="0" aria-label="3D view of the apartment"></canvas>
+  <canvas id="dissolve" aria-hidden="true" hidden></canvas>
   <div class="room-labels" id="room-labels" hidden></div>
 
   <div class="place glass ui">
@@ -117,6 +118,7 @@
 
 <script type="importmap">
 { "imports": {
+    "./avatar.js": "./avatar.js?v=6", "./catalog.js": "./catalog.js?v=6", "./cats.js": "./cats.js?v=6", "./furniture.js": "./furniture.js?v=6", "./light.js": "./light.js?v=6", "./stock.js": "./stock.js?v=6", "./studio.js": "./studio.js?v=6", "./ui.js": "./ui.js?v=6", "./views.js": "./views.js?v=6",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -126,6 +128,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadStock, packStock } from './stock.js';
+import { shades, makeSun, makeRoomLight, softShadow, makePixels } from './light.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { setupStudio } from './studio.js';
 import { setupViews } from './views.js';
@@ -189,13 +193,15 @@ const touchFirst = matchMedia('(pointer: coarse)').matches;
 
 // ---------- renderer & scene
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, touchFirst ? 1.5 : 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }), pixels = makePixels(renderer, canvas, touchFirst);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = location.hash === '#debug';   // the check waits for each shader
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000)];   // the floor plan lowers it; always one plane, or every shader compiles again at the change
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfe0ee);
@@ -205,7 +211,7 @@ const hooks = {};   // filled by studio.js and views.js
 let viewCam = camera, cutZ = Infinity;   // the camera on screen, and the height where an overview cuts the walls
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8f806c, 0.8));
+const hemi = new THREE.HemisphereLight(0xfff6ea, 0x8f806c, 0.8); scene.add(hemi);   // only without baked light
 
 // ---------- baked lighting: Cycles lightmaps (apartment.json "lightmaps") carry all the diffuse light of the
 // walls, floors and furniture; the real-time lights above remain only for what moves (doors, cats) and for
@@ -214,11 +220,11 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
   THREE.ShaderChunk.tonemapping_pars_fragment.match(/vec3 AgXToneMapping\( vec3 color \) \{[\s\S]*?\n\}/)[0]
     .replace('AgXToneMapping', 'CustomToneMapping')
-    .replace('color = log2( color );', 'color = log2( color );\n\tcolor = log2( 0.18 ) + 1.2 * ( color - log2( 0.18 ) );'));
-const ROOM_EV = { hall: 0.5, kitchen: 0.2, bathroom: -0.3, toilet: -0.3, landing: 0.3 };   // per-room exposure, as in the renders
+    .replace('color = log2( color );', 'color = log2( color );\n\tcolor = log2( 0.18 ) + 1.28 * ( color - log2( 0.18 ) );'));
+const ROOM_EV = { hall: 0.25, kitchen: 0.2, bathroom: -0.3, toilet: -0.3, landing: 0.3 };   // per-room exposure, as in the renders
 // overall exposure offset: the render-matched 0 read too bright on screen; AgX's shoulder barely dims near-white
 // walls, so it takes about -0.9 EV before they read as soft off-white with visible shading. LM_ENV: reflections.
-const LM_EV = -0.9, LM_ENV = 0.15;
+const LM_EV = -0.68, LM_ENV = 0.15;
 let baked = false, evNow = null, evAt = null;
 const gltfName = (s) => s.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');   // GLTFLoader's node-name sanitising
 async function loadLightmaps() {
@@ -256,21 +262,21 @@ function bakedShader(s) {   // lightmap only: drop direct lights, ambient and th
   s.fragmentShader = s.fragmentShader
     // skip the real-time light loops: their result is dropped below anyway, and they ran for every baked pixel
     .replace('#include <lights_fragment_begin>',
-      THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_(POINT|SPOT|DIR|RECT_AREA)_LIGHTS > 0/g, '0 > 0'))
+      THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_(POINT|SPOT|RECT_AREA)_LIGHTS > 0/g, '0 > 0'))   // the sun stays
     .replace('#include <lightmap_pars_fragment>',
       '#include <lightmap_pars_fragment>\nuniform sampler2D lightMap2;\nuniform float lmMix;\nuniform float lmScale2;\n' +
       'uniform vec3 lampPos[ 6 ];\nuniform float lampPow[ 6 ];\nuniform vec4 lampBox[ 6 ];\nvarying vec3 vLampW;')
     .replace('#include <lights_fragment_maps>',
-      'irradiance = vec3( 0.0 );\n\treflectedLight.directDiffuse = vec3( 0.0 );\n\treflectedLight.directSpecular = vec3( 0.0 );\n' +
+      'irradiance = vec3( 0.0 );\n' +
       THREE.ShaderChunk.lights_fragment_maps.replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;',
         'vec3 lightMapIrradiance = mix( lightMapTexel.rgb, texture2D( lightMap2, vLightMapUv ).rgb * lmScale2, lmMix ) * lightMapIntensity;') +
       '\n\tiblIrradiance = vec3( 0.0 );' +
-      '\n\tvec3 lampN = inverseTransformDirection( normal, viewMatrix );' +
+      '\n\tif ( lmMix > 0.0 ) { vec3 lampN = inverseTransformDirection( normal, viewMatrix );' +
       '\n\tfor ( int i = 0; i < 6; i ++ ) {' +
       '\n\t\tvec3 lv = lampPos[ i ] - vLampW; float r2 = max( dot( lv, lv ), 0.04 ); vec4 b = lampBox[ i ];' +
       '\n\t\tfloat inRoom = step( b.x, vLampW.x ) * step( vLampW.x, b.z ) * step( b.y, vLampW.z ) * step( vLampW.z, b.w );' +
       '\n\t\tirradiance += vec3( 1.0, 0.72, 0.46 ) * lampPow[ i ] * inRoom * ( max( dot( lampN, lv * inversesqrt( r2 ) ), 0.0 ) + 0.12 ) / r2;' +
-      '\n\t}');
+      '\n\t} }');
 }
 function updateLamps() {   // follow the pieces; strength fades in with the evening mix
   const list = [], k = LM_MIX.value * LAMP_K / (4 * Math.PI);
@@ -297,6 +303,7 @@ function glowPiece(m) {   // the evening for a piece: warmer and darker, and its
   for (const { mat } of m.mats) {
     const g = mat.userData.glow; if (g) { mat.emissiveIntensity = g[0] + (g[1] - g[0]) * t; continue; }
     if (!mat.color) continue; const d = mat.userData.day ||= { c: mat.color.toArray(), e: mat.envMapIntensity || 0 };
+    if (baked) continue;   // the light of the room changes by itself
     mat.color.fromArray(d.c); mat.color.r *= 1 - t * (1 - EVE_PIECE.r); mat.color.g *= 1 - t * (1 - EVE_PIECE.g); mat.color.b *= 1 - t * (1 - EVE_PIECE.b); mat.envMapIntensity = d.e * (1 - 0.6 * t);
   }
 }
@@ -321,19 +328,24 @@ async function setEvening(on) {
   eveTarget = on ? 1 : 0;
   b.setAttribute('aria-pressed', on); b.textContent = on ? '☾ Evening' : '☀ Day'; hooks.changed?.('light');
 }
+const SUN = 17; let sun = null, roomLight = null, lightAt = -1;
+function freshLight() { if (roomLight) { lightAt = LM_MIX.value; moved(); roomLight(); moved(); } }   // after the walls, the floor or the hour changed
+let changes = 0; const moved = () => { renderer.shadowMap.needsUpdate = true; changes++; };   // something that gives shadow has another place
 function applyDayNight(t) {   // the real-time side: lights for doors, cats and furniture, the outside, LED glow
   scene.traverse((o) => {
-    if (!o.isLight) return;
+    if (!o.isLight) return; if (o === sun) { o.intensity = SUN * Math.max(0, 1 - 1.6 * t); return; }
     const d = o.userData.day ||= { i: o.intensity, c: o.color.clone() };
     o.intensity = d.i * (1 - 0.55 * t);
     o.color.copy(d.c).lerp(EVE_WARM, 0.6 * t);
   });
+  if (baked) { hemi.color.set(0xffe8d2); hemi.groundColor.set(0xa08c78); hemi.intensity = 1.3 * t; }   // the evening picture of the room is dark: the furniture keeps its colours
   for (const m of outsideMats) m.color.setRGB(1, 1, 1).lerp(EVE_DUSK, t);
   if (dayBg === null) dayBg = scene.backgroundIntensity;
   scene.backgroundIntensity = dayBg * (1 - 0.9 * t);
   for (const m of glowMats) m.emissiveIntensity = (m.userData.dayEI ??= m.emissiveIntensity) * (1 + t);
   movables.forEach(glowPiece); curtains.forEach(applyCurtain);
   glowPiece(joinery); lightDoors(); for (const { mat } of joinery.mats) if (mat.transparent) mat.emissiveIntensity = 0.22 * (1 - t);
+  if (roomLight && (Math.abs(t - lightAt) > 0.19 || t === 0 || t === 1)) freshLight();
 }
 // ---------- the shower curb is not in the bake (it comes and goes with the shower front), and on real-time light it
 // read grey next to the baked floor. It borrows the floor's light: each corner gets the floor's lightmap UV (TEXCOORD_1)
@@ -469,7 +481,7 @@ function addMirror(geo, at, q, set, slabs = []) {
 }
 function updateMirrors() {   // reflections cost a second scene render each, so only nearby mirrors draw them
   const eye = camera.position;
-  for (const r of mirrors) r.visible = !hooks.overview && (!bathKey || r.userData.set === bathKey) && r.position.distanceTo(eye) < 5;
+  for (const r of mirrors) r.visible = !hooks.overview && (!bathKey || r.userData.set === bathKey) && r.position.distanceTo(eye) < 5 && /Bath|Toilet|Hall|Corridor/.test(roomAt(me.x, me.y)?.name || '');   // from the other rooms you do not see them
 }
 function updateExposure(dt) {   // eases to each room's exposure like an eye adapting; snaps after a teleport
   if (!baked) return;
@@ -488,7 +500,7 @@ function updateExposure(dt) {   // eases to each room's exposure like an eye ada
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  renderer.setSize(w, h, false);
+  renderer.setPixelRatio(pixels.ratio()); renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = hooks.fov || (w < h ? 80 : 70);
   camera.updateProjectionMatrix();
@@ -525,7 +537,7 @@ async function fetchBuffer(url, onProgress) {
 
 async function boot() {
   try {
-    meta = await (await fetch('apartment.json')).json();
+    const stock = loadStock(); meta = await (await fetch('apartment.json')).json();
     colliders = meta.collision;
     // the GLB ships as base64 inside JSON, because artifact hosting doesn't serve .glb files
     const raw = await fetchBuffer('apartment.glb.json', (f, bytes) => {
@@ -542,7 +554,7 @@ async function boot() {
       const cib = window.createImageBitmap; window.createImageBitmap = undefined;
       try { new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf.buffer, './', ok, fail); } finally { window.createImageBitmap = cib; }
     });
-    $('load-msg').textContent = 'Loading the lighting…';
+    $('load-msg').textContent = 'Loading the lighting…'; await stock;
     setupModel(gltf.scene, await loadLightmaps());
     setupMovables(gltf.scene);
     setupOutside(gltf.scene);
@@ -568,11 +580,17 @@ async function boot() {
       roomAt, floorAt, freeSpot, bounds, savedPaint, storePaint, restorePaint, clearPaint, paintRoom, picked: () => picked,
       setViewCamera: (c, cut) => { viewCam = c || camera; cutZ = cut; },
       renderNow: () => { placeCamera(); hooks.frame?.(0); renderer.render(scene, viewCam); } };
+    let cover = null; hooks.dissolve = () => {   // the old picture stays on top and fades out over the new one: call it before the change, and its result after the change
+      const d = $('dissolve'); cover?.cancel(); ctx.renderNow(); d.width = Math.round(canvas.width / 1.5); d.height = Math.round(canvas.height / 1.5); d.getContext('2d').drawImage(canvas, 0, 0, d.width, d.height); d.hidden = false;
+      return () => { const a = cover = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 420, easing: 'ease-in-out', fill: 'forwards' }); a.onfinish = () => { d.hidden = true; a.cancel(); }; };
+    };
     const views = setupViews(ctx);
     const studio = await setupStudio(ctx);
     const ui = setupUI(ctx, studio, views);
     if (studio.at) [me.x, me.y, me.yaw, me.pitch] = studio.at;
-    if (location.hash === '#debug') Object.assign(window.__wt, { studio, views, ui, me, keys, ctx });
+    if (location.hash === '#debug') Object.assign(window.__wt, { packStock, studio, views, ui, me, keys, ctx });
+    if (baked) { roomLight = makeRoomLight(scene, renderer, P3(8.1, 7.4, 1.5), { hide: () => [...movables.map((m) => m.node), views.avatar.root], outside: outsideMats }); freshLight(); hooks.freshLight = freshLight; }
+    $('load-msg').textContent = 'Preparing the light…'; await renderer.compileAsync(scene, camera).catch(() => {}); views.warm();
     $('loader').hidden = true;
     requestAnimationFrame(loop);
   } catch (err) {
@@ -656,6 +674,23 @@ const CARVE = [['wardrobe', 'Oak furniture', [5.39, 6.03, 4.135, 5.35, -0.01, 2.
   ...[['White gloss', 0.835, 1.2], ['White matt', 0.86, 1], ['Brushed steel', 0.86, 1.2], ['Oak furniture', 0.4, 0.86], ['LED warm', 1.2, 2.05]].map(([m, a, b]) => ['sink', m, [8.28, 9.23, 1.555, 2.045, a, b]]),   // the first washbasins
   ...['White gloss', 'Brushed steel', 'Oak furniture'].map((m) => ['sink', m, [1.33, 1.77, 2.295, 2.525, 0.5, 1.1]]), ['sink', 'Pot', [0.22, 0.5, 2.9, 3.2, 1.2, 1.6]],
   ['bathoak', 'Oak furniture', [7.455, 8.215, 0.215, 0.865, -0.01, 2.32]], ['bathoak', 'Oak furniture', [0.215, 0.515, 2.28, 3.215, 1.19, 1.24]]];
+const TALL = 2.33, tallBox = [9.66, 10.28, 2.89, 4.15];   // the tall cabinets stop at the height of the wall cabinets; above them it is open
+function lowerTall(root) {
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), [x0, x1, y0, y1] = tallBox;
+  root.traverse((o) => {
+    if (!o.isMesh || !/^Kitchen (greige|carcass)$/.test(o.material.name)) return; const p = o.geometry.attributes.position, back = o.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > TALL && v.x > x0 && v.x < x1 && -v.z > y0 && -v.z < y1) { v.y = TALL; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); } }
+    p.needsUpdate = true;
+  });
+  const part = (w, h, x, y, z, rx, ry, hex, dark) => {   // what was hidden before: the top of the cabinets and the walls above them, darker towards the corner
+    const g = new THREE.PlaneGeometry(w, h), c = new Float32Array(12), uv = g.attributes.uv; for (let i = 0; i < 4; i++) c.fill(dark(uv.getX(i), uv.getY(i)), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'Above cabinets', color: hex, roughness: 0.95, envMapIntensity: 0.62, vertexColors: true })); m.position.copy(P3(x, y, z)); m.rotation.set(rx, ry, 0); m.receiveShadow = true; root.add(m);
+  };
+  part(x1 - 9.673, 1.249, 9.973, 3.5215, TALL + 0.001, -Math.PI / 2, 0, 0xcfc4b6, (u) => 0.95 - 0.35 * u);
+  part(1.255, 2.6 - TALL, 10.268, 3.5215, (2.6 + TALL) / 2, 0, -Math.PI / 2, 0xf1eee6, (u, w) => 0.62 + 0.16 * w);
+  part(0.6, 2.6 - TALL, 9.973, 2.9, (2.6 + TALL) / 2, 0, Math.PI, 0xf1eee6, (u) => 0.62 + 0.3 * u);
+  part(x1 - 9.673, 1.249, 9.973, 3.5215, 2.597, Math.PI / 2, 0, 0xd2d3d2, (u) => 0.86 - 0.16 * u);
+}
 function carve(root) {
   root.updateMatrixWorld(true); const v = new THREE.Vector3(), meshes = []; root.traverse((o) => { if (o.isMesh && o.geometry.index) meshes.push(o); });
   for (const [name, mat, [x0, x1, y0, y1, z0, z1]] of CARVE) for (const o of meshes) {
@@ -669,7 +704,7 @@ function carve(root) {
   }
 }
 function setupModel(root, lightmaps = {}) {
-  carve(root);
+  lowerTall(root); carve(root);
   baked = Object.keys(lightmaps).length > 0;
   $('dn-btn').hidden = !(baked && meta.lightmaps?.sets?.evening);
   const lmSkip = new Set(meta.lightmaps?.skip || []);
@@ -693,10 +728,10 @@ function setupModel(root, lightmaps = {}) {
     }
     if (o.material.emissive && o.material.emissiveIntensity > 0 && o.material.emissive.getHex() !== 0) glowMats.push(o.material);
     const n = o.material.name || '';
-    o.castShadow = !baked && !/Glass|Foliage|Distant|LED/.test(n);
-    o.receiveShadow = !baked && !/Glass|Foliage|Distant/.test(n);
+    shades(o);
     // the generic studio environment would wash out baked matte surfaces (the floor most of all): glossy ones only
-    if ('envMapIntensity' in o.material) o.material.envMapIntensity = lm ? (o.material.roughness < 0.35 ? LM_ENV : 0) : 0.32;
+    if ('envMapIntensity' in o.material) o.material.envMapIntensity = lm ? (o.material.roughness < 0.35 ? LM_ENV : 0) : 0.62;
+    if (n === 'Oak floor' && lm) { o.material.roughness = 0.5; o.material.envMapIntensity = 0.26; }   // a soft shine of the windows
     if (n === 'Oak floor' && !lm) {   // matte, and a touch brighter so it reads like the Cycles renders
       o.material.roughness = 0.62;
       o.material.color.setScalar(1.25);
@@ -754,7 +789,8 @@ function setupModel(root, lightmaps = {}) {
 
   // sun through the north windows, same direction as the Blender renders (already in the lightmaps when baked)
   const [x0, y0, x1, y1] = bounds();
-  if (!baked) {
+  if (baked) { hemi.intensity = 0; sun = makeSun(scene, renderer, P3(5.4, 5.6, 1), touchFirst); sun.intensity = SUN; return; }
+  {
     const c = P3((x0 + x1) / 2, (y0 + y1) / 2);
     const dir = new THREE.Vector3(-0.707, -0.532, 0.707).normalize();   // Blender (-0.707,-0.707,-0.532) in three axes
     const sun = new THREE.DirectionalLight(0xfff0dc, 3.2);
@@ -790,12 +826,14 @@ function leafSeg(d) {   // plan-space segment [ax, ay, bx, by] of a door leaf in
   return [d.hinge[0], d.hinge[1], d.hinge[0] + Math.cos(a) * d.length, d.hinge[1] + Math.sin(a) * d.length];
 }
 function applyDoor(d) {
+  moved();
   if (d.type === 'slide') d.node.position.copy(P3(d.hinge[0] + d.dir[0] * d.angle, d.hinge[1] + d.dir[1] * d.angle));
   else d.node.rotation.y = d.angle;
 }
 const CURTAIN_GLOW = { living: 0.4, study: 0.25 };   // shut by day, daylight shines through the unlined linen; not the blackout
 function applyCurtain(cu) {   // eased, so the fabric starts and stops softly
   const s = cu.c * cu.c * (3 - 2 * cu.c), g = (CURTAIN_GLOW[cu.id] || 0) * s * (1 - LM_MIX.value);
+  moved();
   for (const m of cu.meshes) {
     m.morphTargetInfluences[0] = s;
     m.material.emissive.copy(m.material.color).multiplyScalar(g);
@@ -1602,10 +1640,10 @@ function roomAt(x, y) {
 function roomKey(rect) { return rect && ROOMS.find((r) => r[2].includes(rect.name)); }
 
 function goTo(key) {
-  const s = meta.spawn[key]; if (!s) return;
+  const s = meta.spawn[key]; if (!s) return; const end = hooks.dissolve?.();
   hooks.toWalk?.(); stopWalk();
   [me.x, me.y] = freeSpot(s[0], s[1]);
-  me.yaw = (s[2] * Math.PI) / 180; me.pitch = -0.08;
+  me.yaw = (s[2] * Math.PI) / 180; me.pitch = -0.08; turnBy.x = turnBy.y = 0; end?.();
   canvas.focus({ preventScroll: true });
 }
 
@@ -1828,7 +1866,7 @@ function setKitchen(front, top) {
 // balcony show how much more daylight the recess bounces in
 // ---------- the wardrobes (study 120 cm, bedroom 175 cm) and the sliding door between the living room and the study
 const ROBE_KEY = 'home-studio-wardrobe', SLIDE_KEY = 'home-studio-slide';
-const ROBE_OPTS = { greige: ['Grey-beige · like PAX, close to the linen curtains and the kitchen', '#b2a693'], white: ['White', '#ebebe6'], whiteoak: ['White-stained oak', '#e6dccb', true], oak: ['Light oak · like the table', '#d9b98c', true] };
+const ROBE_OPTS = { greige: ['Grey-beige · the PAX colour of IKEA, close to the linen curtains and the kitchen', '#c3b8a8'], white: ['White', '#ebebe6'], whiteoak: ['White-stained oak', '#e6dccb', true], oak: ['Light oak · like the table', '#d9b98c', true] };
 const SLIDE_OPTS = { ribbed: 'Light oak with ribbed glass and an oak rail cover', paper: 'Dark frame with rice paper and a black rail · the first plan' };
 let slideParts = null;
 const DOOR_KEY = 'home-studio-doors', DOOR_OPTS = { warm: ['Warm white · close to the walls', '#f4ebda'], white: ['White', '#f3f3f1'] };
@@ -1840,7 +1878,7 @@ function setDoors(key) { leafMat.color.set(DOOR_OPTS[key][1]); delete leafMat.us
 function lightDoors() {   // the doors are not in the baked light (they move): a little light of their own, or white reads as grey next to the walls
   if (!leafMat) return; const t = LM_MIX.value, d = leafMat.userData.full ||= new THREE.Color(); d.copy(leafMat.color); leafMat.emissive.copy(d).multiply(new THREE.Color(1, 1 - 0.18 * t, 1 - 0.4 * t)).multiplyScalar(DOOR_GLOW * (1 - 0.6 * t));
 }
-const DOOR_GLOW = 0.52;
+const DOOR_GLOW = 0.2;
 function setCurtain(key) { const cu = curtains.find((c) => c.id === 'bedroom'); for (const m of cu.meshes) m.material.color.set(CURT_OPTS[key][1]); applyCurtain(cu); shown('curt-chips', 'curt-name', CURT_OPTS, key, CURT_KEY); }
 // the washbasins and the mirrors: the design, or the first plan
 const BATH_KEY = 'home-studio-bath', BATH_OPTS = { oak: 'Ribbed light oak, ivory bowls, a round mirror of 80 cm and a tall one in the toilet', plan: 'The first plan · white basins, a round mirror of 70 cm, no mirror in the toilet' };
@@ -2109,7 +2147,7 @@ function bounds() {
           Math.max(...all.map((r) => r[2])), Math.max(...all.map((r) => r[3]))];
 }
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-function drawPlanBase() {
+function drawPlanBase() { planState = '';
   if (!meta) return;
   const w = plan.clientWidth, h = plan.clientHeight, dpr = devicePixelRatio || 1;
   if (w < 20 || h < 20) { pv = null; return; }   // plan hidden or collapsed: a negative scale would throw every frame
@@ -2119,8 +2157,11 @@ function drawPlanBase() {
   const ox = (w - (x1 - x0) * s) / 2, oy = (h - (y1 - y0) * s) / 2;
   pv = { dpr, s, X: (x) => ox + (x - x0) * s, Y: (y) => h - oy - (y - y0) * s, inv: (px, py) => [x0 + (px - ox) / s, y0 + (h - oy - py) / s] };
 }
+let planState = '', planAt = 0;
 function drawPlan() {
-  if (!pv || !(pv.s > 0) || !plan.clientWidth) return;   // hidden plan: nothing to draw
+  if (!pv || !(pv.s > 0)) return;
+  const now = performance.now(), state = [me.x.toFixed(2), me.y.toFixed(2), me.yaw.toFixed(2), changes, lastRoom, picked?.id, pv.s, pv.dpr].join(); if (state === planState || now - planAt < 60) return;   // only after a change, 16 times a second at most
+  if (!plan.clientWidth) return; planState = state; planAt = now;
   const { dpr, s, X, Y } = pv;
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   pctx.clearRect(0, 0, plan.width, plan.height);
@@ -2170,22 +2211,9 @@ const LAYOUT_KEY = 'home-studio-layout-v2',   // v2: walls moved to the measured
   TURN = Math.PI / 12;
 const movables = [];   // {id, label, node, origin, box, parts, h, x, y, rot, mats}
 let staticCols = null, staticCatCols = null, picked = null, dragPiece = null, shadowTexture = null;
-function contactShadowTex() {   // soft dark rounded rectangle on transparent, stretched under each piece
-  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const g = cv.getContext('2d'); g.filter = 'blur(12px)'; g.fillStyle = 'rgba(0, 0, 0, 1)';
-  g.beginPath(); g.roundRect(24, 24, S - 48, S - 48, 18); g.fill();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function contactShadow(m) {   // follows what stands on the floor
-  const low = m.parts.filter((p) => p[4] < 0.1); m.shadow = null;
-  if (!low.length) return;
-  const x0 = Math.min(...low.map((p) => p[0])), y0 = Math.min(...low.map((p) => p[1]));
-  const x1 = Math.max(...low.map((p) => p[2])), y1 = Math.max(...low.map((p) => p[3]));
-  const g = new THREE.PlaneGeometry(x1 - x0 + 0.22, y1 - y0 + 0.22); g.rotateX(-Math.PI / 2);
-  g.translate((x0 + x1) / 2, 0.024, -(y0 + y1) / 2);   // just above the rugs' top (0.022)
-  const s = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: shadowTexture ||= contactShadowTex(), color: 0x000000,
-    transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  s.renderOrder = 1; s.raycast = () => {}; m.node.add(s); m.shadow = s;
+function contactShadow(m) {   // the soft dark area below what stands on the floor or on a table
+  m.shadow?.drop?.(); m.shadow = null; moved(); if (m.h < 0.05 || !m.parts.some((p) => p[4] < 0.1)) return;
+  m.shadow = softShadow(renderer, m.node, m.box, m.top ? 0.003 : 0.024); m.node.add(m.shadow);   // just above the rugs' top (0.022)
 }
 const rotXY = (m, lx, ly, x = m.x, y = m.y, r = m.rot) => [x + lx * Math.cos(r) - ly * Math.sin(r), y + lx * Math.sin(r) + ly * Math.cos(r)];
 function partsAt(m, x = m.x, y = m.y, r = m.rot) {   // the parts on the plan: [x0, y0, x1, y1, z0, z1, cat, the four turned corners]
@@ -2238,7 +2266,7 @@ function placeNode(m) {
     if (on) { const c = Math.cos(on.rot), s = Math.sin(on.rot), dx = m.x - on.x, dy = m.y - on.y; m.seat = [dx * c + dy * s, dy * c - dx * s, m.rot - on.rot]; }   // its place on the piece below
   } else m.z = 0;
   if (m.id === 'pendant') swag(m);
-  m.node.position.set(m.x, m.z, -m.y); m.node.rotation.set(0, m.rot, 0); m.node.updateMatrixWorld(true);
+  moved(); m.node.position.set(m.x, m.z, -m.y); m.node.rotation.set(0, m.rot, 0); m.node.updateMatrixWorld(true);
   for (const o of movables) if (o.host === m && o !== m) { [o.x, o.y] = rotXY(m, o.seat[0], o.seat[1]); o.rot = m.rot + o.seat[2]; placeNode(o); }
   for (const p of perches) if (p.mv === m) {   // perches on this piece (sofa, bed, cat tree...) travel with it
     p.pos = [...rotXY(m, p.local[0], p.local[1]), p.local[2]];
@@ -2424,8 +2452,12 @@ addEventListener('focusin', (e) => { if (e.target !== canvas) keys.clear(); });
 
 function look(dx, dy, k = 0.0025) {
   if (hooks.look?.(dx, dy)) return;
-  me.yaw -= dx * k; looked = performance.now();
-  me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - dy * k));
+  turnBy.x += dx * k; turnBy.y += dy * k; looked = performance.now();
+}
+const turnBy = { x: 0, y: 0, v: 0 };   // how far the view still has to turn: it follows the hand in a few frames, so it starts and stops softly
+function easeLook(dt) {
+  const f = 1 - Math.exp(-dt * 22), want = (keys.has('ArrowLeft') ? 1.9 : 0) - (keys.has('ArrowRight') ? 1.9 : 0); turnBy.v += (want - turnBy.v) * (1 - Math.exp(-dt * 10));
+  me.yaw += turnBy.v * dt - turnBy.x * f; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - turnBy.y * f)); turnBy.x *= 1 - f; turnBy.y *= 1 - f;
 }
 
 // ---------- click to walk: the shortest way round the walls and the furniture. Doors on the way open by themselves
@@ -2484,8 +2516,7 @@ function movePlayer(dt) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD')) r += 1;
   if (keys.has('KeyA')) r -= 1;
-  if (keys.has('ArrowLeft')) { me.yaw += 1.9 * dt; looked = performance.now(); }
-  if (keys.has('ArrowRight')) { me.yaw -= 1.9 * dt; looked = performance.now(); }
+  if (keys.has('ArrowLeft') || keys.has('ArrowRight')) looked = performance.now();
   if (joy) { f -= joy.my; r += joy.mx; }
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight'), len = Math.hypot(f, r); let tx = 0, ty = 0;
   if (len > 0.05) {
@@ -2557,9 +2588,10 @@ function placeCamera() {
 }
 let prev = performance.now();
 function loop(now) {
+  if (pixels.frame((now - prev) / 1000)) resize();
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
   if (hooks.frozen) { requestAnimationFrame(loop); return; }   // a comparison is on screen (studio.js)
-  movePlayer(dt);
+  easeLook(dt); movePlayer(dt);
   for (const d of doors) {   // move doors towards their target (swing: rad, slide: m)
     const diff = d.target - d.angle;
     if (Math.abs(diff) > 1e-4) {

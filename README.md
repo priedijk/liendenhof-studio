@@ -39,6 +39,7 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | --- | --- |
 | `W A S D` or arrows, `Shift` | Walk, walk faster. Or click the floor |
 | Drag | Look around |
+| Scroll, or two fingers | Zoom. In the floor plan, the place below the pointer stays there |
 | `E` | Open or close a door or the curtains |
 | `V`, `P`, `T` | First or third person, floor plan, flat or 3D plan |
 | `R` | Redesign: furniture, art and colours |
@@ -58,11 +59,18 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | `furniture.js` | The shapes and the materials of the furniture |
 | `studio.js` | Replace, recolour, add, artwork, undo, comparison and versions |
 | `cats.js` | Murphy and Riley |
+| `light.js` | The sun and its shadows, the light of the room on the furniture, the number of pixels |
+| `stock.js`, `stock/` | The cats, the giraffe and the material textures, calculated one time for a fast start |
 | `apartment.json`, `apartment.glb.json` | Room sizes and the 3D model, made by the Blender script |
 | `lightmaps/`, `textures/` | Baked light and materials |
 | `looks/` | The pictures of the styles |
 | `tools/make-thumbnails.mjs` | Makes the pictures in `looks/` again after a change in `STYLES` |
+| `tools/make-stock.mjs` | Makes `stock/` again after a change in a cat, the giraffe or a material texture |
 | `tools/fill-floor-light.py` | Adds floor light below the two rugs that you can move |
+
+## Publish a change
+
+Raise the number in `?v=6` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
 
 ## A new model from Blender
 

@@ -4,6 +4,7 @@
 // A body is a smooth union of simple volumes (bones with flesh around them), turned into one mesh. The fur is that mesh
 // drawn in thin shells, each with thinner hairs than the one below. Local axes: x forward, y up, z to the cat's right.
 import * as THREE from 'three';
+import { finger, stocked } from './stock.js';
 
 export const V = (x, y, z = 0) => [x, y, z];
 const mixN = (a, b, t) => a + (b - a) * t;
@@ -54,6 +55,7 @@ export function mesh(volumes, { k = 0.03, cell = 0.007, carve = [], clip = null 
     for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i] - r - 0.02); hi[i] = Math.max(hi[i], p[i] + r + 0.02); }
   let f = field(volumes, k, carve);
   if (clip != null) { const g = f; f = (x, y, z) => -smin(-g(x, y, z), y - clip, 0.008); }   // flat where the cat lies on the floor
+  const name = finger([volumes, k, cell, carve, clip]), grid = () => {
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), [nx, ny, nz] = n, val = new Float32Array(nx * ny * nz), at = (i, j, l) => i + nx * (j + ny * l);
   const B = 4, far = B * cell * 1.5;   // a block far from the surface needs one sample only
   for (let l = 0; l < nz; l += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
@@ -85,9 +87,10 @@ export function mesh(volumes, { k = 0.03, cell = 0.007, carve = [], clip = null 
     const g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], q = Math.hypot(...g) || 1;
     nor[i] = g[0] / q; nor[i + 1] = g[1] / q; nor[i + 2] = g[2] / q;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(index);
-  geo.userData.volumes = volumes; geo.userData.f = f; return geo;
+  return { position: new Float32Array(pos), normal: nor, index }; };
+  const a = stocked(`mesh ${name}`, grid), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(a.position, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3)); geo.setIndex(Array.isArray(a.index) ? a.index : new THREE.BufferAttribute(a.index, 1));
+  geo.userData.name = name; geo.userData.volumes = volumes; geo.userData.f = f; return geo;
 }
 
 // ---------- coats
@@ -128,6 +131,7 @@ function headCoat(c, x, y, z, nx, ny, nz, out) {
 function colour(geo, c, head, pose = {}) {   // one geometry serves both cats; each gets its own colours
   const g = new THREE.BufferGeometry(), p = geo.attributes.position, n = geo.attributes.normal, vol = geo.userData.volumes;
   g.setAttribute('position', p); g.setAttribute('normal', n); g.setIndex(geo.index);
+  const paint = () => {
   const col = new Float32Array(p.count * 3), fur = new Float32Array(p.count), bib = new Float32Array(p.count), out = { col: new THREE.Color(), len: 0 }, sum = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -140,7 +144,9 @@ function colour(geo, c, head, pose = {}) {   // one geometry serves both cats; e
     bib[i] = Math.min(9, ...(pose.white || []).map(([bx, by, bz, ry, rz]) => Math.hypot((x - bx) * 12, (y - by) / ry, (z - bz) / rz) + (noise(x * 50, y * 50, z * 50) - 0.5) * 0.5));   // the white marks: below 1 = white
     col.set([sum.r, sum.g, sum.b], i * 3);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('furLen', new THREE.BufferAttribute(fur, 1)); g.setAttribute('bib', new THREE.BufferAttribute(bib, 1));
+  return { color: col, furLen: fur, bib }; };
+  const a = geo.userData.name ? stocked(`coat ${geo.userData.name} ${finger([c, head, pose])}`, paint) : paint();
+  g.setAttribute('color', new THREE.BufferAttribute(a.color, 3)); g.setAttribute('furLen', new THREE.BufferAttribute(a.furLen, 1)); g.setAttribute('bib', new THREE.BufferAttribute(a.bib, 1));
   return g;
 }
 
@@ -185,7 +191,7 @@ function furry(geo, comb, m) {   // the skin and its fur; comb = the direction t
   geo.setAttribute('comb', new THREE.BufferAttribute(dir, 3));
   const fur = new THREE.InstancedMesh(geo, m.fur, SHELLS), one = new THREE.Matrix4();
   for (let i = 0; i < SHELLS; i++) fur.setMatrixAt(i, one);
-  fur.frustumCulled = false; fur.raycast = () => {}; m.all.push(fur); g.add(new THREE.Mesh(geo, m.skin), fur); return g;
+  geo.computeBoundingSphere(); geo.boundingSphere.radius += 0.02; fur.boundingSphere = geo.boundingSphere; fur.raycast = () => {}; m.all.push(fur); g.add(new THREE.Mesh(geo, m.skin), fur); return g;
 }
 
 // ---------- head. The sizes come from the photos: the eyes sit halfway down the face, the muzzle is short, the ears are large
@@ -335,7 +341,7 @@ export function buildCat(id, loaf) {   // the four nodes that index.html switche
   return { nodes, heads, legs, tail, fur: m, blink: 2 + Math.random() * 4, twitch: 1 };
 }
 export function catDetail(cat, d) {   // fewer shells for a cat that is further away
-  const n = d < 1.6 ? SHELLS : d < 3.5 ? 9 : 5; if (cat.fur.shells.value === n) return;
+  const n = d < 1.3 ? SHELLS : d < 2.4 ? 9 : d < 4.5 ? 5 : 3; if (cat.fur.shells.value === n) return;
   cat.fur.shells.value = n; for (const f of cat.fur.all) f.count = n;
 }
 

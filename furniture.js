@@ -66,13 +66,19 @@ const TEX = {
     return [0.97 * k, 0.86 * k, 0.68 * k, 1]; }))],
 };
 const made = {};
-const tex = (k) => made[k] ||= TEX[k][1]();
+const COLOURLESS = new Set(['leather']);
+const tex = (k) => made[k] ||= picture(k);
+export const drawn = () => Object.fromEntries(Object.keys(TEX).map((k) => [k, TEX[k][1]().image]));   // for tools/make-stock.mjs
+function picture(k) {   // the ready picture from stock/; when it is not there, the page draws it
+  const t = new THREE.TextureLoader().load(`stock/${k}.webp`, undefined, undefined, () => { t.image = TEX[k][1]().image; t.needsUpdate = true; });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!COLOURLESS.has(k)) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 
 // ---------- materials
 export const std = (o) => new THREE.MeshStandardMaterial({ envMapIntensity: 0.62, ...o });
 const cloth = (hex, k, o = {}) => std({ color: hex, roughness: 0.95, map: tex(k), bumpMap: tex(k), bumpScale: 0.6, userData: { size: TEX[k][0] }, ...o });
 export const fabric = (hex) => cloth(hex, 'weave');
-export const leather = (hex) => std({ color: hex, roughness: 0.82, envMapIntensity: 0.34, bumpMap: tex('leather'), bumpScale: 0.3, userData: { size: TEX.leather[0] } });
+export const leather = (hex) => std({ color: hex, roughness: 0.82, envMapIntensity: 0.52, bumpMap: tex('leather'), bumpScale: 0.3, userData: { size: TEX.leather[0] } });
 export const wood = (hex, boards = false) => { const k = boards ? 'boards' : 'wood'; return std({ color: hex, roughness: 0.6, map: tex(k), userData: { size: TEX[k][0] } }); };
 const metal = (hex = '#26262a') => std({ color: hex, roughness: 0.42, metalness: 0.55 });
 export const plain = (hex, roughness = 0.8) => std({ color: hex, roughness });
@@ -171,7 +177,25 @@ export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (paint) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); return this.mesh(dress(g, mat.userData.size || 1, 0, 0.9), mat);
   }
-  finish() {   // the soft shade; a coarse grid of filled cells tells what stands in front of each point
+  finish() { this.shade(); this.join(); }
+  join() {   // the parts of one material become one mesh: one draw command in place of many
+    const sets = new Map(), look = (m) => [m.type, m.name, m.color?.getHex(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.bumpScale, m.emissive?.getHex(), m.emissiveMap?.uuid, m.emissiveIntensity, m.envMapIntensity, m.side, m.vertexColors, m.alphaTest, m.clearcoat, JSON.stringify(m.userData)].join();
+    this.group.updateMatrixWorld(true); const back = this.group.matrixWorld.clone().invert();
+    this.group.traverse((o) => { if (o.isMesh && !o.name && !o.isInstancedMesh && !o.children.length && !Array.isArray(o.material) && !o.material.transparent && !o.renderOrder && !o.geometry.morphAttributes.position && o.visible) { const k = look(o.material) + (o.geometry.attributes.color ? 'c' : ''); sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } });
+    const M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
+    for (const list of sets.values()) {
+      if (list.length < 2) continue; const total = list.reduce((a, o) => a + o.geometry.attributes.position.count, 0), out = { position: new Float32Array(total * 3), normal: new Float32Array(total * 3), uv: new Float32Array(total * 2) }, idx = []; let at = 0;
+      if (list[0].geometry.attributes.color) out.color = new Float32Array(total * 3);
+      for (const o of list) {
+        const a = o.geometry.attributes, n = a.position.count, ix = o.geometry.index, m = ix ? ix.count : n; M.multiplyMatrices(back, o.matrixWorld); N.getNormalMatrix(M); const turned = M.determinant() < 0;
+        for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(M).toArray(out.position, (at + i) * 3); v.fromBufferAttribute(a.normal, i).applyMatrix3(N).normalize().toArray(out.normal, (at + i) * 3); if (a.uv) { out.uv[(at + i) * 2] = a.uv.getX(i); out.uv[(at + i) * 2 + 1] = a.uv.getY(i); } if (out.color) v.fromBufferAttribute(a.color, i).toArray(out.color, (at + i) * 3); }
+        for (let i = 0; i < m; i += 3) { const t = [0, 1, 2].map((k) => at + (ix ? ix.getX(i + k) : i + k)); if (turned) t.reverse(); idx.push(...t); }
+        at += n; o.removeFromParent(); o.geometry.dispose();
+      }
+      const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(out)) g.setAttribute(k, new THREE.BufferAttribute(a, k === 'uv' ? 2 : 3)); g.setIndex(idx); this.group.add(new THREE.Mesh(g, list[0].material));
+    }
+  }
+  shade() {   // the soft shade; a coarse grid of filled cells tells what stands in front of each point
     const g = this.group, list = [], cells = new Set(), key = (x, y, z) => (Math.floor(x / VOX) + 512) * 1048576 + (Math.floor(y / VOX) + 64) * 1024 + Math.floor(z / VOX) + 512;
     g.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), N = new THREE.Matrix3();
     g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) list.push(o); });
