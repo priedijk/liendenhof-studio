@@ -77,6 +77,8 @@ The cats jump at most 70 cm up and about 1 m to the side. The panel says when th
 | `tools/make-stock.mjs` | Makes `stock/` again after a change in a cat, the giraffe or a material texture |
 | `tools/fill-floor-light.py` | Adds floor light below the two rugs that you can move |
 | `tools/find-wall-light.mjs`, `tools/fill-wall-light.py` | Take away the black marks on the walls where the cats' steps and the books were fixed before |
+| `tools/test/` | The tests; see [HANDOVER.md](HANDOVER.md) |
+| `HANDOVER.md`, `NEXT_ROUND.md` | The state of the work, and the wishes for the next round |
 
 ## Publish a change
 

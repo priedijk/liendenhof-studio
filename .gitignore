@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+package.json
+input/
+mask.json
+__pycache__/

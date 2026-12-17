@@ -1,6 +1,6 @@
 # Next round: wishes of 2026-12-16 (evening)
 
-To be merged into `HANDOVER.md` when that exists. Nothing here is built yet. "Advice" is Claude's, not yet approved by the user.
+Read [HANDOVER.md](HANDOVER.md) first. Nothing here is built yet. "Advice" is Claude's, not yet approved by the user.
 
 | # | Wish (user) | Where it is made |
 | --- | --- | --- |
