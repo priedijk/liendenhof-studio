@@ -38,7 +38,7 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | TV of 65 inch above a low cabinet with a place for a game console | The sofa is about 3.3 m from the screen. A soft band of light behind the TV is easy on the eyes in the evening |
 | Throw, tray, books and ceramics | Lived-in but calm: a few things in the same colours, much free space |
 | Cat tree, steps on the wall and a bed at the window | Murphy and Riley get a route up to the high shelf. Light oak and sisal, like the furniture |
-| Two litter boxes in oak cabinets, in the hall and in the bathroom; food beside the tall kitchen cabinets | Out of sight, far from the food, and one more place when a cat blocks the other |
+| Litter box in an oak cabinet in the hall, food beside the tall kitchen cabinets | Out of sight, and far from each other |
 | Black in thin lines only | Frames, cords and screens |
 
 ### Steps for the cats
@@ -86,7 +86,7 @@ The cats jump at most 70 cm up and about 1 m to the side. The panel says when th
 
 ## Publish a change
 
-Raise the number in `?v=8` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
+Raise the number in `?v=9` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
 
 ## A new model from Blender
 

@@ -3,11 +3,10 @@
 //   node tools/make-thumbnails.mjs http://localhost:8080/
 import fs from 'node:fs';
 import path from 'node:path';
-import puppeteer from 'puppeteer-core';
+import { launch } from './test/lib.mjs';
 
 const url = process.argv[2] || 'http://localhost:8080/', out = process.argv[3] || 'looks';
-const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await launch(['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio']);
 const page = await browser.newPage(); await page.setViewport({ width: 736, height: 432 });
 await page.goto(`${url}#debug`); await page.waitForFunction(() => document.getElementById('loader').hidden, { timeout: 90000 });
 for (const key of await page.evaluate(() => [...document.querySelectorAll('#styles button')].map((b) => b.dataset.style))) {

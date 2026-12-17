@@ -4,11 +4,10 @@
 //   node tools/make-stock.mjs http://localhost:8080/
 import fs from 'node:fs';
 import path from 'node:path';
-import puppeteer from 'puppeteer-core';
+import { launch } from './test/lib.mjs';
 
 const url = process.argv[2] || 'http://localhost:8080/', out = process.argv[3] || 'stock';
-const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await launch(['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio']);
 const page = await browser.newPage(); await page.setRequestInterception(true);
 page.on('request', (q) => (/\/stock\//.test(q.url()) ? q.respond({ status: 404, body: '' }) : q.continue()));   // the page must calculate everything itself
 await page.goto(`${url}#debug`); await page.waitForFunction(() => document.getElementById('loader').hidden, { timeout: 180000 });

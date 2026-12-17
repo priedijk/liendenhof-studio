@@ -53,19 +53,19 @@ Work on one PC at a time. Pull before you start and push when you stop.
 Not moving along: the grey round table with black legs and its two grey chairs, the mango TV stand, the old TV. The KALLAX: not decided.
 
 ### Approved by the user
-Round light oak table of 120 cm with a chair at each diagonal, the 65-inch TV, a second litter box, the L-shaped lounge on the balcony, PAX wardrobes in grey-beige, a ceiling hook for the bamboo lamp, inside doors in warm white,
+Round light oak table of 120 cm with a chair at each diagonal, the 65-inch TV, the L-shaped lounge on the balcony, PAX wardrobes in grey-beige, a ceiling hook for the bamboo lamp, inside doors in warm white,
 olive or brown bedroom curtains (olive is in the model).
 
 ### Proposed, not confirmed
 Oak sliding door with ribbed glass, sideboard in the hall, ribbed oak washbasins with lit mirrors, the armchair at the window,
-the litter cabinet in the hall, the second litter box in the bathroom, the Displates next to the study door, the metal rule
+the litter cabinet in the hall, the Displates next to the study door, the metal rule
 (stainless steel in the kitchen and bathroom, brass on the floor lamps, black for the rest; the user prefers brass, black is fine).
 
 ## Open questions for the user
 
 1. Do the front fans of the PC have light?
 2. Keep the armchair?
-3. See NEXT_ROUND.md: the study window, the ceilings, the KALLAX, the cat flap.
+3. See NEXT_ROUND.md: the study window, the ceilings, the KALLAX, a place for a second litter box.
 
 The user will measure each room and make photos. Ask for a photo of the view from each window: it gives the largest visible gain.
 Put this material in `input/`. Git ignores that folder, because this repository is public.
@@ -89,7 +89,8 @@ Put this material in `input/`. Git ignores that folder, because this repository 
 Studio:
 - Living room: the curtains are denser (opacity 0.8, `shade` at least 1.4); `floor_lamp` is the NYMÖ / SKAFTET (`lamp` / `nymo`).
 - Dining: table at (9.36, 5.80), a chair at each diagonal. The basket went to the study window (3.47, 8.12), the food to the side
-  of the tall kitchen cabinets (9.97, 4.27); a second litter box stands in the bathroom (8.62, 0.57).
+  of the tall kitchen cabinets (9.97, 4.27). One litter box, in the hall: a second one was tried in the bathroom, in the storage cupboard and
+  next to the sofa, and the user left it out for now.
 - Study: desk `alex200` at (3.61, 6.79), like the model; the left screen is turned more towards the chair. Two lamps only (user):
   the user's clamp lamp (`tablelamp` / `clamp`) at the left end of the desk, shade up, and an uplight (`lamp` / `uplight`, black;
   brass is in the colours) at (5.85, 7.18). Two speakers (`decor` / `speaker`), the left one between the lamp and the monitor arm.
@@ -115,6 +116,26 @@ Model (the bake of 2026-12-17):
 
 Speed on the PC with the RX 7800 XT (capped at 100 fps): old and new the same, kitchen 100, study 100, walking 101, living room 62-74.
 Not measured on the laptop.
+
+## After round 8 (2026-12-17, `?v=9`)
+
+On the user's remarks: jagged edges and a bad speed on a 3440 x 1440 screen, flicker between day and evening, the worktop in parts, the litter box in the
+bathroom, the balcony sofa.
+
+- **Pixels** (`makePixels` in `light.js`): the cost of a picture is measured once behind the loader (`measure`), and the number of pixels follows from it: the
+  PC now draws all of 3440 x 1440 (it was 75% and stretched). The time between frames cannot tell: the card lowers its clock when a page is light.
+- **Behind a wall** (`sees`, `draw` in `index.html`): furniture and cats that the walls hide are not drawn, in the mirror too. Doors count as open; from and to
+  the balcony everything is drawn. Compared with and without it from 600 random places: no difference. Draw with `draw()`, not `renderer.render`.
+- **Day <-> evening**: the pictures of the room for the end are taken first, one a frame (`aim`), then each frame mixes the two (`blend`). Before, the light
+  of the furniture changed in five steps.
+- The whiskers of a cat are one mesh, and the seam of a cushion joins the rest of its piece (57 -> 19 and 14 -> 8 draw commands).
+- **Worktop**: one top, no edge strips. **Sink**: its own material `Sink steel`; full metal only mirrored its own dark bowl. The leaves of the model's plant left a
+  black mark on the kitchen tiles: `kitchen_backsplash.jpg` is in the fill tools now.
+- **Balcony sofa**: 210 x 145 cm, with back cushions round the corner.
+- Tests: Edge can start itself again, and then `puppeteer.launch` fails with "Code: 0" and leaves a browser behind. `launch()` in `tools/test/lib.mjs` connects by the
+  port in the profile. `tools/test/wide.mjs` measures each room at 3440 x 1440.
+- Speed at 3440 x 1440: 60 fps in the living room, study and hall, 100 in the kitchen and bathroom (the screen has 100 Hz). Fine for the user (2026-12-17, in Brave).
+- `LM_PARTIAL=1` with `-- out glb` bakes only what changed (the sink: 64 s in place of 25 minutes).
 
 ## A new model from Blender
 
@@ -158,7 +179,7 @@ laptop on battery gives about half (25-30), for the old and the new version. So 
 
 1. Run `functions`, `places` and `speed`, one after the other. When a test says "The browser is already running", run it again.
 2. After a change in a cat, the giraffe or a texture: `tools/make-stock.mjs`. After a change in a style: `tools/make-thumbnails.mjs`.
-3. Raise `?v=8` in `index.html` and in the README.
+3. Raise `?v=9` in `index.html` and in the README.
 4. Ask the user, commit, push, wait a minute, run `live`.
 
 ## Known limits

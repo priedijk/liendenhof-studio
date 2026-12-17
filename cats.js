@@ -5,6 +5,7 @@
 // drawn in thin shells, each with thinner hairs than the one below. Local axes: x forward, y up, z to the cat's right.
 import * as THREE from 'three';
 import { finger, stocked } from './stock.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const V = (x, y, z = 0) => [x, y, z];
 const mixN = (a, b, t) => a + (b - a) * t;
@@ -252,30 +253,34 @@ function head(c, m, shut) {
   const g = new THREE.Group(), away = new THREE.Vector3(); g.userData.ears = []; g.userData.lids = [];
   g.add(furry(colour(headGeo(), c, true), (x, y, z) => { away.set(x - 0.066, (y + 0.008) * 0.9, z * 1.1).normalize(); return [away.x, away.y * 0.7, away.z * 0.8]; }, m));
   const eyeM = c.eyeM ||= new THREE.MeshPhysicalMaterial({ map: eyeTexture(c), roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.7 }), lidM = c.lidM ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: c.rough, side: THREE.DoubleSide });
-  const [ex, ey, ez] = eyeAt(), tube = (pts, r, mat) => g.add(Object.assign(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))), 12, r, 5), mat), { raycast: () => {} }));
+  const [ex, ey, ez] = eyeAt(), line = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))), 12, r, 5);
+  const whole = (to, list, mat) => to.add(Object.assign(new THREE.Mesh(mergeGeometries(list), mat), { raycast: () => {} })), hairs = [], lips = [];   // one mesh for all hairs: 22 whiskers were 22 draw commands
   const hair = c.hairM ||= new THREE.MeshBasicMaterial({ color: c.whisker[0], transparent: true, opacity: c.whisker[1], depthWrite: false }), tuft = c.tuftM ||= new THREE.MeshStandardMaterial({ color: c.light.clone().lerp(c.white, 0.2), roughness: 1 });
   for (const s of [1, -1]) {
     const e = new THREE.Mesh(c.eyeG ||= new THREE.SphereGeometry(EYE, 40, 28), eyeM); e.position.set(ex, ey, s * ez); e.rotation.set(0, -s * 0.3, 0); g.add(e);
     const l = new THREE.Mesh(lidGeo(c, s), lidM); l.position.copy(e.position); l.rotation.set(0, -s * 0.36, 0); l.morphTargetInfluences[0] = shut ? 1 : 0; g.add(l); g.userData.lids.push(l);
     const { g: geo, U, F, R } = earGeo(c, s), ear = furry(geo, () => [U.x * 0.8, U.y * 0.8, U.z * 0.8], m); ear.position.set(-0.001, 0.0215, s * 0.0248); g.add(ear); g.userData.ears.push(ear);
-    for (let i = 0; i < 9; i++) {   // the hairs in the ear
+    const tufts = []; for (let i = 0; i < 9; i++) {   // the hairs in the ear
       const a = new THREE.Vector3().addScaledVector(R, -0.0135 + i * 0.0012).addScaledVector(U, 0.007 + i * 0.0014).addScaledVector(F, -0.004), b = a.clone().addScaledVector(R, 0.006 + hash(i, 1, 4) * 0.004).addScaledVector(U, 0.008).addScaledVector(F, 0.002);
-      ear.add(Object.assign(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.00028, 3), tuft), { raycast: () => {} }));
+      tufts.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.00028, 3));
     }
+    whole(ear, tufts, tuft);
     for (let i = 0; i < 8; i++) {   // whiskers: two rows on the pad
       const row = i % 2, y = -0.0165 - row * 0.0032 - (i >> 1) * 0.0003, z = s * (0.0095 + (i >> 1) * 0.0022), x = onFace(y, z) - 0.0006, L = 0.05 + hash(i, s, 3) * 0.014, u = (i >> 1) / 3;
-      tube([[x, y, z], [x + 0.006 - u * 0.007, y + 0.003 - row * 0.003, z + s * L * 0.42], [x - 0.004 - u * 0.022, y - 0.003 - row * 0.008 - u * 0.002, z + s * L * 0.95]], 0.00021, hair);
+      hairs.push(line([[x, y, z], [x + 0.006 - u * 0.007, y + 0.003 - row * 0.003, z + s * L * 0.42], [x - 0.004 - u * 0.022, y - 0.003 - row * 0.008 - u * 0.002, z + s * L * 0.95]], 0.00021));
     }
-    for (let i = 0; i < 3; i++) { const z = s * (0.0135 + i * 0.0026), x = onFace(0.0175, z); tube([[x, 0.0175, z], [x + 0.008, 0.033, z + s * 0.003 * i], [x + 0.005, 0.047, z + s * (0.003 + i * 0.006)]], 0.00017, hair); }
+    for (let i = 0; i < 3; i++) { const z = s * (0.0135 + i * 0.0026), x = onFace(0.0175, z); hairs.push(line([[x, 0.0175, z], [x + 0.008, 0.033, z + s * 0.003 * i], [x + 0.005, 0.047, z + s * (0.003 + i * 0.006)]], 0.00017)); }
   }
+  whole(g, hairs, hair);
   const nx = onFace(-0.0105, 0), noseG = c.noseG ||= new THREE.SphereGeometry(1, 24, 16), q = noseG.attributes.position;   // wide above, a point below
   if (!noseG.done) { for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setZ(i, q.getZ(i) * (0.82 + y * 0.42)); } noseG.computeVertexNormals(); noseG.done = true; }
   const nose = new THREE.Mesh(noseG, c.noseM ||= new THREE.MeshStandardMaterial({ color: c.nose, roughness: 0.42 })); nose.scale.set(0.0032, 0.0035, 0.0052); nose.position.set(nx + 0.0002, -0.0112, 0); nose.rotation.z = -0.25; g.add(nose);
   const lipM = c.lipM ||= new THREE.MeshStandardMaterial({ color: c.rim.clone().lerp(new THREE.Color(c.nose), 0.25), roughness: 0.8 });
   for (const s of [1, -1]) {
     const hole = new THREE.Mesh(noseG, lipM); hole.scale.set(0.0009, 0.0009, 0.0013); hole.position.set(nx + 0.0026, -0.0118, s * 0.0026); g.add(hole);
-    tube([[0, -0.0142, 0], [0, -0.0185, 0], [0, -0.0215, s * 0.0016], [0, -0.0236, s * 0.0055], [0, -0.0234, s * 0.0105]].map(([, y, z]) => [onFace(y, z) + 0.0006, y, z]), 0.00045, lipM);
+    lips.push(line([[0, -0.0142, 0], [0, -0.0185, 0], [0, -0.0215, s * 0.0016], [0, -0.0236, s * 0.0055], [0, -0.0234, s * 0.0105]].map(([, y, z]) => [onFace(y, z) + 0.0006, y, z]), 0.00045));
   }
+  whole(g, lips, lipM);
   g.userData.shut = shut; return g;
 }
 

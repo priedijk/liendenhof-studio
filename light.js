@@ -40,7 +40,34 @@ export function makeRoomLight(scene, renderer, eyes, { hide, outside }) {
     for (const o of gone) o.visible = true; cut.constant = level; outside.forEach((m, k) => m.color.copy(colours[k])); scene.backgroundIntensity = sky;
     const next = pmrem.fromCubemap(cube.texture); if (!i) scene.environment = next.texture; SURFACE[`roomEnv${i}`].value = next.texture; last[i]?.dispose(); last[i] = next;
   };
-  return { fresh() { take(0); wait.length = 0; for (let i = 1; i < eyes.length; i++) wait.push(i); }, later() { if (wait.length) take(wait.shift()); } };   // one picture for each frame, so that nothing stops
+  // day <-> evening without steps: the pictures of the end are taken at the start (to[], one a frame), and then each frame a quad mixes the two
+  // pictures (they share the PMREM layout) into mix[]: one cheap pass in place of a new picture of the room every few frames
+  const to = [], mix = [], quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
+    uniforms: { a: { value: null }, b: { value: null }, w: { value: 0 } },
+    vertexShader: 'in vec3 position; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: 'precision highp float; uniform sampler2D a; uniform sampler2D b; uniform float w; out vec4 c;\nvoid main() { ivec2 p = ivec2( gl_FragCoord.xy ); c = mix( texelFetch( a, p, 0 ), texelFetch( b, p, 0 ), w ); }' }));
+  const flat = new THREE.Scene(), cam = new THREE.Camera(); flat.add(quad); quad.frustumCulled = false;
+  const show = (i, t) => { if (!i) scene.environment = t; SURFACE[`roomEnv${i}`].value = t; };
+  const drop = () => { for (const t of to) t?.dispose(); to.length = 0; };
+  return { fresh() { drop(); take(0); wait.length = 0; for (let i = 1; i < eyes.length; i++) wait.push(i); }, later() { if (wait.length) take(wait.shift()); },   // one picture for each frame, so that nothing stops
+    aim(setEnd) {   // one picture of the end; true when there are enough. setEnd(true) puts the scene in the light of the end, setEnd(false) back
+      if (wait.length) return false;   // first the pictures of now
+      const i = to.length, was = last[i]; setEnd(true); last[i] = null; take(i); to[i] = last[i]; last[i] = was; show(i, was.texture); setEnd(false); return to.length === eyes.length;
+    },
+    turn() { for (let i = 0; i < to.length; i++) [last[i], to[i]] = [to[i], last[i]]; },   // back to where the fade came from: the same pictures, the other way
+    blend(w) {   // 0 = the old pictures, 1 = the ones of the end
+      if (!to.length) return; const back = renderer.getRenderTarget(), clip = renderer.clippingPlanes; renderer.clippingPlanes = [];
+      for (let i = 0; i < to.length; i++) {
+        const src = last[i], u = quad.material.uniforms;
+        if (!mix[i] || mix[i].width !== src.width || mix[i].height !== src.height) {   // PMREM leaves its last sub-viewport on the target: the copy draws everything
+          mix[i]?.dispose(); mix[i] = src.clone(); mix[i].texture.mapping = THREE.CubeUVReflectionMapping; mix[i].viewport.set(0, 0, src.width, src.height); mix[i].scissor.set(0, 0, src.width, src.height); mix[i].scissorTest = false;
+        }
+        u.a.value = src.texture; u.b.value = to[i].texture; u.w.value = w; renderer.setRenderTarget(mix[i]); renderer.render(flat, cam); show(i, mix[i].texture);
+      }
+      renderer.setRenderTarget(back); renderer.clippingPlanes = clip;
+    },
+    land() { for (let i = 0; i < to.length; i++) { last[i]?.dispose(); last[i] = to[i]; show(i, last[i].texture); } to.length = 0; },   // the end is reached
+    aimed: () => to.length > 0 };
 }
 
 // ---------- the finish of the baked surfaces, in their shader: a little more shadow where two surfaces meet, the fine texture of a
@@ -117,11 +144,18 @@ export function softShadow(renderer, node, [x0, y0, x1, y1], lift) {   // node: 
   s.renderOrder = 1; s.raycast = () => {}; s.drop = () => { target.dispose(); g.dispose(); s.material.dispose(); }; return s;
 }
 
-// ---------- the number of pixels: a limit for the size of the picture, and a lower one when the computer cannot keep up
+// ---------- the number of pixels: as many as this computer can draw in good time, and fewer when it cannot keep up
 export function makePixels(renderer, canvas, touch) {
-  let quality = 1, slow = 0, n = 0, rest = 2;
-  const ratio = () => Math.min(devicePixelRatio, 2, Math.sqrt((touch ? 1.5e6 : 2.8e6) / Math.max(1, canvas.clientWidth * canvas.clientHeight))) * quality;
-  return { ratio, frame(dt) {   // dt in seconds; true when the size has to change
+  // The budget comes from the real cost, measured once behind the loader: a strong computer then gives a wide screen in full screen
+  // all its pixels and sharp edges. The time between two frames cannot tell: a graphics card lowers its clock when a page is light.
+  let budget = touch ? 1.5e6 : 2.8e6, quality = 1, slow = 0, n = 0, rest = 2;
+  const ratio = () => { const top = Math.min(devicePixelRatio, 2), r = Math.sqrt(budget / Math.max(1, canvas.clientWidth * canvas.clientHeight)); return (r > top * 0.85 ? top : r) * quality; };   // nearly all pixels: then all, a picture that is stretched a little is not sharp
+  return { ratio, measure(draw) {
+    if (touch) return; const gl = renderer.getContext(), px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // asking for a pixel waits for the picture
+    draw(); draw(); wait(); let ms = Infinity; const end = performance.now() + 400;   // the best of a few tries: the card may still be waking up
+    for (let k = 0; k < 8 && performance.now() < end; k++) { const t = performance.now(); for (let i = 0; i < 4; i++) draw(); wait(); ms = Math.min(ms, (performance.now() - t) / 4); }
+    budget = Math.max(budget, Math.min(9e6, (6 / Math.max(ms, 0.1)) * gl.drawingBufferWidth * gl.drawingBufferHeight));   // at most 6 ms for a picture
+  }, frame(dt) {   // dt in seconds; true when the size has to change
     if (dt > 0.2 || document.hidden) { rest = 1; return false; } if ((rest -= dt) > 0) return false;
     n++; if (dt > 0.026) slow++; if (n < 150) return false;
     const bad = slow > 90; n = slow = 0; if (!bad || quality < 0.75) return false; quality *= 0.88; rest = 1; return true;

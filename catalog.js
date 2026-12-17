@@ -23,8 +23,8 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     corner_left: ['Chaise left · 260 × 160 cm', 'fabric', 'Oat', (b, c) => sofa(b, c, { w: 2.6, chaise: 'left' })],
     corner_right: ['Chaise right · 260 × 160 cm', 'fabric', 'Oat', (b, c) => sofa(b, c, { w: 2.6, chaise: 'right' })] } },
   lounge: { label: 'Lounge sofa', variants: {   // low seats for the balcony
-    corner: ['Low corner, acacia · 225 × 162 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c)],
-    corner_right: ['Low corner, acacia, corner right · 225 × 162 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c, { right: true })],
+    corner: ['Low corner, acacia · 210 × 145 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c)],
+    corner_right: ['Low corner, acacia, corner right · 210 × 145 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c, { right: true })],
     two: ['2-seat, acacia · 162 × 92 cm', 'fabric', 'Oat', (b, c) => woodSofa(b, c, { w: 1.62, d: 0.92, seats: 2, timber: '#9b6a43' })] } },
   armchair: { label: 'Armchair', variants: {
     oak: ['Oak frame · 70 cm', 'fabric', 'Ivory', (b, c) => woodSofa(b, c, { w: 0.7, d: 0.78, seats: 1, timber: '#dfc094' })],
@@ -160,7 +160,7 @@ export const STYLES = {
         { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 3.47, y: 8.12, rot: 0 },
         { id: 'add_home_catbed', type: 'cattree', v: 'window', c: 'Light oak', x: 7.3, y: 9.95, rot: 0 }, { id: 'add_home_food', type: 'catcare', v: 'food', c: 'Light oak', x: 9.97, y: 4.27, rot: Math.PI },
         { id: 'add_home_litter', type: 'catcare', v: 'litter', c: 'Light oak', x: 5.76, y: 2.532, rot: Math.PI },
-        { id: 'add_home_litter2', type: 'catcare', v: 'litter', c: 'Light oak', x: 8.62, y: 0.57, rot: Math.PI }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
+        { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
         { id: 'add_home_lamp2', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 4.5, rot: W }, { id: 'add_home_lamp3', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 6.85, rot: W },
         { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.57, rot: W },
         // the study: indirect light only (user, 2026-12-17): the user's clamp lamp, turned up, at the end of the desk, and one uplight between the cat tree and the opening
@@ -168,7 +168,7 @@ export const STYLES = {
         { id: 'add_home_spk1', name: 'Speaker', type: 'decor', v: 'speaker', x: 3.35, y: 6.11, rot: W }, { id: 'add_home_spk2', name: 'Speaker', type: 'decor', v: 'speaker', x: 3.36, y: 7.32, rot: W },
         // the user's Displates: the one free wall of the study, next to its door, seen from the desk chair; their red and teal stay out of the calm living room
         { id: 'add_home_plates', name: 'Displates', type: 'decor', v: 'displates', x: 5.08, y: 4.14, rot: Math.PI, lift: 0.97 },
-        { id: 'add_home_lounge', type: 'lounge', v: 'corner_right', c: 'Oat', x: 4.165, y: 9.57, rot: Math.PI }] },
+        { id: 'add_home_lounge', type: 'lounge', v: 'corner_right', c: 'Oat', x: 4.09, y: 9.48, rot: Math.PI }] },
     // the table stands near the green wall, a chair at each diagonal (user, 2026-12-17): the route from the kitchen and the hall to the window stays free
     layout: { sofa: [9.8, 8.14, 0], coffee_table: [8.55, 8.06, -90], rug: [8.75, 8.12, 90], floor_lamp: [10.02, 9.38, 0], dining_table: [9.36, 5.8, 0], pendant: [9.36, 5.8, 0],
       ...Object.fromEntries([[1, 225], [2, 45], [3, 135], [4, 315]].map(([n, a]) => [`chair${n}`, [9.36 + Math.cos((a * Math.PI) / 180) * 0.7, 5.8 + Math.sin((a * Math.PI) / 180) * 0.7, a + (n % 2 ? 90 : -90)]])),

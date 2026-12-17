@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css?v=8">
+<link rel="stylesheet" href="ui.css?v=9">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
@@ -118,7 +118,7 @@
 
 <script type="importmap">
 { "imports": {
-    "./avatar.js": "./avatar.js?v=8", "./catalog.js": "./catalog.js?v=8", "./cats.js": "./cats.js?v=8", "./furniture.js": "./furniture.js?v=8", "./light.js": "./light.js?v=8", "./stock.js": "./stock.js?v=8", "./studio.js": "./studio.js?v=8", "./ui.js": "./ui.js?v=8", "./views.js": "./views.js?v=8",
+    "./avatar.js": "./avatar.js?v=9", "./catalog.js": "./catalog.js?v=9", "./cats.js": "./cats.js?v=9", "./furniture.js": "./furniture.js?v=9", "./light.js": "./light.js?v=9", "./stock.js": "./stock.js?v=9", "./studio.js": "./studio.js?v=9", "./ui.js": "./ui.js?v=9", "./views.js": "./views.js?v=9",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -338,10 +338,10 @@ async function setEvening(on) {
   eveTarget = on ? 1 : 0;
   b.setAttribute('aria-pressed', on); b.textContent = on ? '☾ Evening' : '☀ Day'; hooks.changed?.('light');
 }
-const SUN = 17; let sun = null, roomLight = null, lightAt = -1;
+const SUN = 17; let sun = null, roomLight = null, lightAt = -1, fadeFrom = 0, fadeTo = -1, fadeReady = false;
 function freshLight() { if (roomLight) { lightAt = LM_MIX.value; moved(); roomLight.fresh(); moved(); } }   // after the walls, the floor or the hour changed
 let changes = 0; const moved = () => { renderer.shadowMap.needsUpdate = true; changes++; };   // something that gives shadow has another place
-function applyDayNight(t) {   // the real-time side: lights for doors, cats and furniture, the outside, LED glow
+function applyDayNight(t, quiet = false) {   // the real-time side: lights for doors, cats and furniture, the outside, LED glow
   scene.traverse((o) => {
     if (!o.isLight) return; if (o === sun) { o.intensity = SUN * Math.max(0, 1 - 1.6 * t); return; }
     const d = o.userData.day ||= { i: o.intensity, c: o.color.clone() };
@@ -355,7 +355,7 @@ function applyDayNight(t) {   // the real-time side: lights for doors, cats and 
   for (const m of glowMats) m.emissiveIntensity = (m.userData.dayEI ??= m.emissiveIntensity) * (1 + t);
   movables.forEach(glowPiece); curtains.forEach(applyCurtain);
   glowPiece(joinery); lightDoors(); for (const { mat } of joinery.mats) if (mat.transparent) mat.emissiveIntensity = 0.22 * (1 - t);
-  if (roomLight && (Math.abs(t - lightAt) > 0.19 || t === 0 || t === 1)) freshLight();
+  if (!quiet && roomLight && !roomLight.aimed() && (Math.abs(t - lightAt) > 0.19 || t === 0 || t === 1)) freshLight();   // during a fade updateExposure blends instead
 }
 // ---------- the shower curb is not in the bake (it comes and goes with the shower front), and on real-time light it
 // read grey next to the baked floor. It borrows the floor's light: each corner gets the floor's lightmap UV (TEXCOORD_1)
@@ -481,13 +481,50 @@ function addMirror(geo, at, q, set, slabs = []) {
     // black part of the reflection (one that moved as you walked); the slabs are hidden in its render all the same
     const r = new Reflector(geo, { textureWidth: 1024, textureHeight: 1024, color: 0xc8c8c8, clipBias: 0 });
     const draw = r.onBeforeRender;
-    r.onBeforeRender = function (...a) {
-      const was = slabs.map((s) => s.visible);
-      for (const s of slabs) s.visible = false;
-      try { draw.apply(this, a); } finally { slabs.forEach((s, i) => { s.visible = was[i]; }); }
+    const front = new THREE.Vector3(0, 0, 0.15).applyQuaternion(q).add(at); let outside = null;
+    r.onBeforeRender = function (...a) {   // the reflection shows what the mirror sees, not what you see; no window is in its sight
+      outside ||= modelRoot.children.filter((o) => /^Outside/.test(o.name)); const see = sees(front.x, -front.z), was = new Map(), set = (o, v) => { if (!was.has(o)) was.set(o, o.visible); o.visible = v; };
+      for (const o of hidden) set(o, true);
+      for (const o of [...slabs, ...outside]) set(o, false);
+      for (const m of movables) if (m.node.visible && !see(...areaOf(m))) set(m.node, false);
+      CATS(see, (o) => set(o, false));
+      try { draw.apply(this, a); } finally { for (const [o, v] of was) o.visible = v; }
     };
     r.position.copy(at); r.quaternion.copy(q); r.userData.set = set;
     r.visible = false; scene.add(r); mirrors.push(r);
+}
+// What a wall hides from you is not drawn: the furniture and the cats of the other rooms (facing the bathroom mirror, that was two
+// thirds of all the work). The walls are rectangles on the plan with gaps for the doors; a door counts as open, and from or to the
+// balcony everything is drawn, for the windows. Careful at the edges: each gap counts 6 cm wider.
+const cutsRect = (w, ax, ay, bx, by) => {   // does the line from a to b cut rectangle w?
+  let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;
+  for (const [p, d, lo, hi] of [[ax, dx, w[0], w[2]], [ay, dy, w[1], w[3]]]) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; } const a = (lo - p) / d, b = (hi - p) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return false; }
+  return true;
+};
+let screens = null; const hidden = new Set();
+function sees(ex, ey) {   // a test for one eye: (x0, y0, x1, y1) on the plan, true when some of it may be in sight
+  screens ||= meta.walls.map(([a, b, c, d]) => (c - a > d - b ? [a + 0.06, b + 0.01, c - 0.06, d - 0.01] : [a + 0.01, b + 0.06, c - 0.01, d - 0.06]));
+  if (/Balcony/.test(roomAt(ex, ey)?.name || 'Balcony') || screens.some((w) => ex > w[0] && ex < w[2] && ey > w[1] && ey < w[3])) return () => true;
+  return (x0, y0, x1, y1) => {
+    if (roomAt((x0 + x1) / 2, (y0 + y1) / 2)?.name === 'Balcony') return true;
+    const nx = Math.max(1, Math.ceil((x1 - x0) / 0.3)), ny = Math.max(1, Math.ceil((y1 - y0) / 0.3));
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { if (i % nx && j % ny) continue; const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny; if (!screens.some((w) => cutsRect(w, ex, ey, x, y))) return true; }
+    return false;
+  };
+}
+const spread = new THREE.Box3();
+function areaOf(m) {   // the whole piece on the plan: its leaves and its shade reach further than its feet
+  const key = `${m.x} ${m.y} ${m.rot} ${m.k} ${m.custom?.uuid}`; if (m.area?.key === key) return m.area;
+  spread.setFromObject(m.node); m.area = [spread.min.x + 0.01, -spread.max.z + 0.01, spread.max.x - 0.01, -spread.min.z - 0.01]; m.area.key = key; return m.area;
+}
+const CATS = (see, fn) => { for (const c of cats) if (c.shown?.visible && !see(c.x - 0.3, c.y - 0.3, c.x + 0.3, c.y + 0.3)) fn(c.shown); };
+function draw() {
+  hidden.clear(); const e = viewCam.position;
+  if (!hooks.overview && e.y < 2.6 && !renderer.shadowMap.needsUpdate) {   // not from above (the flight from the floor plan), and everything gives shadow when the sun's picture is made again
+    const see = sees(e.x, -e.z); for (const m of movables) if (m.node.visible && !see(...areaOf(m))) hidden.add(m.node); CATS(see, (o) => hidden.add(o));
+    for (const o of hidden) o.visible = false;
+  }
+  try { renderer.render(scene, viewCam); } finally { for (const o of hidden) o.visible = true; }
 }
 function updateMirrors() {   // reflections cost a second scene render each, so only nearby mirrors draw them
   const eye = camera.position;
@@ -496,8 +533,15 @@ function updateMirrors() {   // reflections cost a second scene render each, so 
 function updateExposure(dt) {   // eases to each room's exposure like an eye adapting; snaps after a teleport
   if (!baked) return;
   const dm = eveTarget - LM_MIX.value;   // day <-> evening crossfade, about 1.2 s
-  if (dm) LM_MIX.value += Math.sign(dm) * Math.min(Math.abs(dm), dt / 1.2);
+  if (dm && roomLight && fadeTo !== eveTarget) {   // a new fade, or a turn halfway
+    if (fadeReady && roomLight.aimed() && fadeFrom === eveTarget) { roomLight.turn(); [fadeFrom, fadeTo] = [fadeTo, fadeFrom]; }
+    else { if (roomLight.aimed()) roomLight.fresh(); fadeFrom = LM_MIX.value; fadeTo = eveTarget; fadeReady = false; }
+  }
+  if (dm && roomLight && !fadeReady)   // first the pictures of the room in the light of the end, one a frame; the lamps fade with LM_MIX
+    fadeReady = roomLight.aim((end) => { LM_MIX.value = end ? fadeTo : fadeFrom; applyDayNight(LM_MIX.value, true); updateLamps(); });
+  else if (dm) LM_MIX.value += Math.sign(dm) * Math.min(Math.abs(dm), dt / 1.2);
   if (LM_MIX.value !== mixShown) { mixShown = LM_MIX.value; applyDayNight(mixShown); }
+  if (roomLight?.aimed() && fadeReady) { if (LM_MIX.value === fadeTo) { roomLight.land(); lightAt = fadeTo; fadeTo = -1; } else roomLight.blend((LM_MIX.value - fadeFrom) / (fadeTo - fadeFrom)); }
   const key = roomKey(roomAt(me.x, me.y))?.[0];
   // shut curtains darken their room by day (the lightmaps are baked with them open): blackout most, linen a little
   const shade = curtains.reduce((s, cu) => s + (cu.room === key ? cu.shade * cu.c : 0), 0) * (1 - LM_MIX.value);
@@ -589,7 +633,7 @@ async function boot() {
       ROOMS, PAINTS, evening: () => eveTarget > 0.5, setEvening, pet, EYE, paintHex: () => paintHex, painting: () => painting, sound: (on) => { if (on !== soundOn) $('sound-btn').click(); }, soundOn: () => soundOn,
       roomAt, floorAt, freeSpot, bounds, savedPaint, storePaint, restorePaint, clearPaint, paintRoom, picked: () => picked,
       setViewCamera: (c, cut) => { viewCam = c || camera; cutZ = cut; },
-      renderNow: () => { placeCamera(); hooks.frame?.(0); renderer.render(scene, viewCam); } };
+      renderNow: () => { placeCamera(); hooks.frame?.(0); draw(); } };
     let cover = null; hooks.dissolve = () => {   // the old picture stays on top and fades out over the new one: call it before the change, and its result after the change
       const d = $('dissolve'); cover?.cancel(); ctx.renderNow(); d.width = Math.round(canvas.width / 1.5); d.height = Math.round(canvas.height / 1.5); d.getContext('2d').drawImage(canvas, 0, 0, d.width, d.height); d.hidden = false;
       return () => { const a = cover = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 420, easing: 'ease-in-out', fill: 'forwards' }); a.onfinish = () => { d.hidden = true; a.cancel(); }; };
@@ -601,6 +645,7 @@ async function boot() {
     if (location.hash === '#debug') Object.assign(window.__wt, { packStock, studio, views, ui, me, keys, ctx });
     if (baked) { const eyes = [P3(8.1, 7.4, 1.5), P3(4.7, 6.5, 1.4), P3(1.75, 5.6, 1.4)]; makeSurfaces(meta.walls, staticCatCols, bounds(), [[6.243, 2.177, 10.273, 10.287], [3.2, 4.14, 6.02, 8.52], [0.22, 3.25, 3.043, 7.62]], eyes); roomLight = makeRoomLight(scene, renderer, eyes, { hide: () => [...movables.map((m) => m.node), views.avatar.root], outside: outsideMats }); freshLight(); hooks.freshLight = freshLight; }
     $('load-msg').textContent = 'Preparing the light…'; await renderer.compileAsync(scene, camera).catch(() => {}); views.warm();
+    pixels.measure(() => renderer.render(scene, camera)); resize();
     $('loader').hidden = true;
     requestAnimationFrame(loop);
   } catch (err) {
@@ -2373,7 +2418,7 @@ function saveLayout() {
 // Take the triangles inside a box out of the mesh and make a piece of them, lit in real time like the other furniture.
 const LOOSE = [
   { id: 'pendant', label: 'Pendant lamp', origin: [8.423, 5.973], box: [-0.22, -0.22, 0.22, 0.22], h: 2.6, from: { 'Black metal': [1.4, 2.61], 'LED warm': [1.4, 1.6] } },
-  { id: 'plant_kitchen', label: 'Small plant', origin: [7.713, 3.997], box: [-0.09, -0.09, 0.09, 0.09], reach: 0.36, top: true, up: 0.972, h: 0.47, from: { 'Plant leaf': [0.955, 1.6], 'Plant leaf light': [0.955, 1.6], Pot: [0.955, 1.3], Soil: [0.955, 1.3], Walnut: [1.07, 1.4] } },
+  { id: 'plant_kitchen', label: 'Small plant', origin: [7.713, 3.997], box: [-0.09, -0.09, 0.09, 0.09], reach: 0.42, top: true, up: 0.972, h: 0.47, from: { 'Plant leaf': [0.955, 1.6], 'Plant leaf light': [0.955, 1.6], Pot: [0.955, 1.3], Soil: [0.955, 1.3], Walnut: [1.07, 1.4] } },
   { id: 'rug_bedroom', label: 'Rug', origin: [1.98, 5.67], box: [-0.86, -1.2, 0.86, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
   { id: 'rug_study', label: 'Rug', origin: [4.65, 6.792], box: [-0.6, -1.0, 0.6, 1.0], h: 0.02, from: { Rug: [0, 0.05] } },
   { id: 'step1', label: 'Cat step', origin: [10.267, 4.6225], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.35, h: 0.15, cut: [10.01, 4.462, 10.2735, 4.782], from: { 'Oak furniture Y': [0.34, 0.51], 'Black metal': [0.34, 0.51] } },
@@ -2694,7 +2739,7 @@ function loop(now) {
   updateExposure(dt);
   updateMirrors();
   hooks.frame?.(dt);
-  renderer.render(scene, viewCam);
+  draw();
   requestAnimationFrame(loop);
 }
 

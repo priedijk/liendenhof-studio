@@ -182,7 +182,8 @@ export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z
   finish() { this.shade(); this.join(); }
   join() {   // the parts of one material become one mesh: one draw command in place of many
     const sets = new Map(), look = (m) => [m.type, m.name, m.color?.getHex(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.bumpScale, m.emissive?.getHex(), m.emissiveMap?.uuid, m.emissiveIntensity, m.envMapIntensity, m.side, m.vertexColors, m.alphaTest, m.clearcoat, JSON.stringify(m.userData)].join();
-    this.group.updateMatrixWorld(true); const back = this.group.matrixWorld.clone().invert();
+    this.group.updateMatrixWorld(true); const back = this.group.matrixWorld.clone().invert(), seams = [];
+    this.group.traverse((o) => { if (o.isMesh && o.parent.isMesh) seams.push(o); }); for (const o of seams) this.group.attach(o);   // the seam of a cushion hangs on its cushion: loose, both can join
     this.group.traverse((o) => { if (o.isMesh && !o.name && !o.isInstancedMesh && !o.children.length && !Array.isArray(o.material) && !o.material.transparent && !o.renderOrder && !o.geometry.morphAttributes.position && o.visible) { const k = look(o.material) + (o.geometry.attributes.color ? 'c' : ''); sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } });
     const M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
     for (const list of sets.values()) {
@@ -326,7 +327,7 @@ export function woodSofa(b, hex, { w, d = 0.82, seats = 2, timber = '#6b4832' })
     const c = b.box(a + 0.008, y1 - 0.27, 0.41, a + each - 0.008, y1 - 0.12, 0.84, f, { r: 0.055, puff: [0.003, 0.025, 0.01] }); c.rotation.x = -0.2; piping(c, each - 0.016, 0.43, 0.15, 0.055, f, 'front');
   }
 }
-export function loungeCorner(b, hex, { a = 2.25, c = 1.62, d = 0.78, right = false, timber = '#9b6a43' } = {}) {   // a low L of acacia boxes with loose cushions; the corner is at the back left (or right)
+export function loungeCorner(b, hex, { a = 2.1, c = 1.45, d = 0.7, right = false, timber = '#9b6a43' } = {}) {   // a low L of acacia boxes with loose cushions; the corner is at the back left (or right)
   const f = fabric(hex), m = wood(timber), o = right ? -1 : 1, x0 = -a / 2, x1 = a / 2, y1 = c / 2, y0 = -c / 2, Y = y1 - d, X = x0 + d, s = 0.3, back = 0.17;
   const bx = (p, q, z0, r, t, z1, mat, opt) => (right ? b.box(-r, q, z0, -p, t, z1, mat, opt) : b.box(p, q, z0, r, t, z1, mat, opt));   // drawn for the left corner, mirrored for the right
   for (const [p, q, r, t] of [[x0, Y, x1, y1], [x0, y0, X, Y]]) {   // the frames: slats on a dark gap, like NÄMMARÖ
@@ -336,10 +337,10 @@ export function loungeCorner(b, hex, { a = 2.25, c = 1.62, d = 0.78, right = fal
   }
   const seat = (p, q, r, t) => { const k = bx(p + 0.004, q + 0.004, s, r - 0.004, t - 0.004, s + 0.12, f, { r: 0.04, puff: [0.003, 0.008, 0.02] }); piping(k, r - p - 0.008, 0.12, t - q - 0.008, 0.04, f); };
   const n = Math.max(1, Math.round((a - d) / 0.75)), e = (a - d) / n;
-  seat(x0, Y, X, y1 - back); for (let i = 0; i < n; i++) seat(X + i * e, Y, X + (i + 1) * e, y1 - back);
+  seat(x0 + back, Y, X, y1 - back); for (let i = 0; i < n; i++) seat(X + i * e, Y, X + (i + 1) * e, y1 - back);   // the corner seat sits inside both backs
   const k = Math.max(1, Math.round((Y - y0) / 0.75)), g = (Y - y0) / k; for (let i = 0; i < k; i++) seat(x0 + back, y0 + i * g, X, y0 + (i + 1) * g);
   for (let i = 0; i <= n; i++) { const p = i ? X + (i - 1) * e : x0 + back, r = i ? p + e : X, q = bx(p + 0.01, y1 - back - 0.02, s + 0.1, r - 0.01, y1 - 0.01, s + 0.56, f, { r: 0.06, puff: [0.004, 0.03, 0.012] }); q.rotation.x = -0.12; }
-  for (let i = 0; i < k; i++) { const q = bx(x0 + 0.01, y0 + i * g + 0.01, s + 0.1, x0 + back + 0.02, y0 + (i + 1) * g - 0.01, s + 0.56, f, { r: 0.06, puff: [0.03, 0.004, 0.012] }); q.rotation.z = 0.12 * o; }
+  for (let i = 0; i <= k; i++) { const q0 = y0 + i * g, q1 = i < k ? q0 + g : y1 - back - 0.02, q = bx(x0 + 0.01, q0 + 0.01, s + 0.1, x0 + back + 0.02, q1 - 0.01, s + 0.56, f, { r: 0.06, puff: [0.03, 0.004, 0.012] }); q.rotation.z = 0.12 * o; }   // the side backs run on round the corner
   cushion(b, o * (x0 + d - 0.12), y1 - back - 0.16, s + 0.12, '#929c83', 0.6 * o, { w: 0.42 }); cushion(b, o * (x0 + d + 0.42), y1 - back - 0.14, s + 0.12, '#a9634a', 0.15 * o, { w: 0.4 });
   b.perch.push([o * (x1 - 0.4), Y + 0.3, s + 0.12, -90, ['sleep', 'sit']]);
 }

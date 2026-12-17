@@ -2,15 +2,15 @@
 // towel), and saves them in a file for fill-wall-light.py. Start the studio first (open-studio.cmd), then:
 //   npm install puppeteer-core
 //   node tools/find-wall-light.mjs http://localhost:8080/ mask.json
-import puppeteer from 'puppeteer-core'; import fs from 'node:fs';
+import fs from 'node:fs'; import { launch } from './test/lib.mjs';
 const url = process.argv[2] || 'http://localhost:8080/', out = process.argv[3] || 'mask.json';
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const browser = await launch(['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']);
 const page = await browser.newPage(); await page.goto(url + '#debug', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => document.getElementById('loader').hidden, { timeout: 90000 });
 const r = await page.evaluate(() => {
   const { ctx } = __wt, out = {}; ctx.modelRoot.updateMatrixWorld(true);
   // [x0,y0,z0,x1,y1,z1, kind] kind 1 = fill all, 2 = fill the dark part only
-  const B = [[0.15, 4.6225, 0.35], [0.15, 5.072, 0.75], [0.15, 5.522, 1.15], [0.8, 6.422, 1.8]].map(([w, y, z]) => [10.2, y - w - 0.14, z - 0.42, 10.3, y + w + 0.14, z + 0.3, 1]).concat([[0.15, 7.563, 1.3], [0.2, 7.963, 1.7]].map(([w, y, z]) => [5.98, y - w - 0.14, z - 0.4, 6.05, y + w + 0.14, z + 0.3, 1]), [[3.15, 5.8, 1.635, 3.46, 7.8, 1.985, 2], [3.15, 5.8, 1.995, 3.46, 7.8, 2.32, 2]], [[8.48, 0.2, 0.75, 8.95, 0.34, 1.42, 2]]);
+  const B = [[0.15, 4.6225, 0.35], [0.15, 5.072, 0.75], [0.15, 5.522, 1.15], [0.8, 6.422, 1.8]].map(([w, y, z]) => [10.2, y - w - 0.14, z - 0.42, 10.3, y + w + 0.14, z + 0.3, 1]).concat([[0.15, 7.563, 1.3], [0.2, 7.963, 1.7]].map(([w, y, z]) => [5.98, y - w - 0.14, z - 0.4, 6.05, y + w + 0.14, z + 0.3, 1]), [[3.15, 5.8, 1.635, 3.46, 7.8, 1.985, 2], [3.15, 5.8, 1.995, 3.46, 7.8, 2.32, 2]], [[8.48, 0.2, 0.75, 8.95, 0.34, 1.42, 2]], [[7.44, 3.4, 1.0, 7.5, 4.36, 1.58, 2]]);
   ctx.modelRoot.traverse((o) => {
     if (!o.isMesh || !o.material.lightMap) return; let q = o; while (q) { if (/^(Move_|Door_|Cat_)/.test(q.name)) return; q = q.parent; }
     const g = o.geometry, p = g.attributes.position, uv = g.attributes.uv1, ix = g.index; if (!uv || !ix) return;
