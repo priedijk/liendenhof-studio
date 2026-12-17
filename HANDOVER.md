@@ -95,8 +95,11 @@ Found in the code on 2026-12-17. These points are not in that file.
 - The basket is now at (10.03, 6.89) and the food place at (10.145, 5.03).
 - Keep the hall free: a litter cabinet at (3.69, 2.53) closed the way to the bedroom. It stands at (5.76, 2.532) now. After each move,
   run the function test; it walks to the bedroom.
-- **The new kitchen also needs changes in `index.html`**: `TOPS` (worktop height 0.96), `plant_kitchen` in `LOOSE` (`up: 0.96`), `TALL` and
-  `tallBox` (top of the tall cabinets 2.33).
+- **The kitchen must be the one of the Superkeukens order** (confirmed by the user on 2026-12-17; NEXT_ROUND.md, part 5). It also needs
+  changes in `index.html`. The values there are those of the model now, not of the order:
+  - `TOPS` and `plant_kitchen` in `LOOSE` (`up`): worktop 0.96 now, 0.972 in the order.
+  - `TALL` and `tallBox`: top of the tall cabinets 2.33 now, 2.31 in the order. The order also changes the widths, so check the box.
+  - The shop still measures on site, so take the sizes from the model after the change, not from this list.
 
 ## A new model from Blender
 
