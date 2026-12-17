@@ -95,7 +95,7 @@ export async function setupStudio(ctx) {
     const all = m.parts.length ? m.parts : [turnRect(b.size, q)];
     m.box = [Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[2])), Math.max(...all.map((p) => p[3]))];
     m.h = Math.max(0.02, ...m.parts.map((p) => p[5]));
-    m.lampAt = b.lamp ? [...turnRect([b.lamp[0], b.lamp[1], b.lamp[0], b.lamp[1]], q).slice(0, 2), b.lamp[2]] : null;
+    m.lampAt = b.lamp ? [...turnRect([b.lamp[0], b.lamp[1], b.lamp[0], b.lamp[1]], q).slice(0, 2), b.lamp[2]] : null; m.lampUp = b.up;
     const own = b.perch.map(([x, y, z, look, poses], i) => { const [lx, ly] = turnRect([x, y, x, y], q), [fx, fy] = turnRect([x, b.wall ? y - 0.42 : Math.min(y, ...b.parts.map((p) => p[1])) - 0.36, 0, 0], q);
       return { id: `${m.id}:${i}`, pos: [0, 0, 0], floor: [0, 0], poses, taken: null, own: true, mv: m, local: [lx, ly, z], local0: [lx, ly, z], localFloor: [fx, fy], heading0: look + q * 90 }; });
     ctx.contactShadow(m); ctx.glowPiece(m); fitPerches(m, own);

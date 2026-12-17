@@ -6,7 +6,7 @@ The bake has black marks there. Run it one time after a new bake, not again on m
 import json,sys,numpy as np
 from PIL import Image
 root=old=sys.argv[2] if len(sys.argv)>2 else 'lightmaps'; M=json.load(open(sys.argv[1]))
-USE=['wall_greige.jpg','wall_sage.jpg','wall_sage_dark.jpg','white_matt.jpg','oak_furniture_y.jpg','floor_tile_wall.jpg']
+USE=['wall_greige.jpg','wall_sage.jpg','wall_sage_dark.jpg','wall_warm_white.jpg','white_matt.jpg','oak_furniture_y.jpg','floor_tile_wall.jpg']   # wall_warm_white: the study wall behind the books (2026-12-17)
 def sh(a,dy,dx):
     return np.roll(np.roll(a,dy,0),dx,1)
 for name in USE:

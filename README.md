@@ -18,23 +18,27 @@ The style **Our design** is the first one. It is calm and natural: light oak, li
 | Piece | Why |
 | --- | --- |
 | Dark blue leather sofa (your own) | The one strong colour. The sage wall behind it makes it stand out |
-| Round oak table, 120 cm, at the green wall | The route from the kitchen and the hall to the window stays free. The ribbed foot has no legs between the chairs |
+| Round oak table, 120 cm, near the green wall, a chair at each diagonal | The route from the kitchen and the hall to the window stays free, and each chair has room. The ribbed foot has no legs between the chairs |
 | Bamboo lamp (your own) on a ceiling hook | It hangs above the table. The cord runs from the hook to the existing ceiling point |
 | Sliding door in light oak with ribbed glass | Daylight comes through, the desk does not show. It repeats the ribbed oak of the cabinets |
 | Wardrobes in grey-beige (IKEA PAX colour) | Close to the linen curtains and the kitchen, so a large cabinet stays quiet |
 | Dark olive blackout curtains in the bedroom | One step darker than the green wall. Softer than black |
 | Warm white inside doors | The same white as the walls, with black handles |
 | Washbasins: ribbed light oak, ivory bowls, mirrors with a band of light | The same oak as the living room. It calms the terracotta tiles |
-| Desk of 220 × 80 cm (200 cm is in the list), two screens on one arm | Two screens in the middle below the shelves. The PC stands on the right, above the drawer unit |
+| Desk of 200 × 80 cm, two screens on one arm, two speakers | Two screens in the middle below the shelves. The PC stands on the right, above the drawer unit |
+| Study light: your clamp lamp turned up, and an uplight by the cat tree | Indirect light only, no ceiling light: soft for the screens in the evening |
+| Your two metal prints next to the study door | The only free wall of the study, seen from the desk chair. Their red and teal stay out of the calm living room |
+| Your NYMÖ floor lamp next to the sofa | Its black shade repeats the thin black frames; its brass is the warm metal of the floor lamps |
+| Low acacia corner lounge on the balcony, acacia decking | Room to lie down in the corner. The same warm wood under your feet |
 | Palm, money tree, calathea and pilea | Green in each corner. These are usually listed as safe for cats; check the [ASPCA list](https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/cat) before you buy |
 | Low oak cabinet, and a sideboard in the hall, with ribbed doors | Closed storage. The sideboard is the place for keys and post |
 | Small coffee table in sand | It repeats the colour of the kitchen on the other side of the room |
 | Light armchair at the window | A third seat, light enough to keep the window open |
 | Terracotta and cognac in small things | Warm against the blue and the green |
-| TV of 65 inch (an advice) above a low cabinet with a place for a game console | The sofa is about 3.3 m from the screen. A soft band of light behind the TV is easy on the eyes in the evening |
+| TV of 65 inch above a low cabinet with a place for a game console | The sofa is about 3.3 m from the screen. A soft band of light behind the TV is easy on the eyes in the evening |
 | Throw, tray, books and ceramics | Lived-in but calm: a few things in the same colours, much free space |
 | Cat tree, steps on the wall and a bed at the window | Murphy and Riley get a route up to the high shelf. Light oak and sisal, like the furniture |
-| Litter box in an oak cabinet in the hall, food place at the kitchen | Out of sight, and far from each other |
+| Two litter boxes in oak cabinets, in the hall and in the bathroom; food beside the tall kitchen cabinets | Out of sight, far from the food, and one more place when a cat blocks the other |
 | Black in thin lines only | Frames, cords and screens |
 
 ### Steps for the cats
@@ -82,7 +86,7 @@ The cats jump at most 70 cm up and about 1 m to the side. The panel says when th
 
 ## Publish a change
 
-Raise the number in `?v=7` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
+Raise the number in `?v=8` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
 
 ## A new model from Blender
 

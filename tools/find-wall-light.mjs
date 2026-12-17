@@ -10,7 +10,7 @@ await page.waitForFunction(() => document.getElementById('loader').hidden, { tim
 const r = await page.evaluate(() => {
   const { ctx } = __wt, out = {}; ctx.modelRoot.updateMatrixWorld(true);
   // [x0,y0,z0,x1,y1,z1, kind] kind 1 = fill all, 2 = fill the dark part only
-  const B = [[0.15, 4.5775, 0.35], [0.15, 5.027, 0.75], [0.15, 5.477, 1.15], [0.8, 6.377, 1.8]].map(([w, y, z]) => [10.2, y - w - 0.14, z - 0.42, 10.3, y + w + 0.14, z + 0.3, 1]).concat([[0.15, 7.563, 1.3], [0.2, 7.963, 1.7]].map(([w, y, z]) => [5.98, y - w - 0.14, z - 0.4, 6.05, y + w + 0.14, z + 0.3, 1]), [[3.15, 5.6, 1.635, 3.46, 7.6, 1.985, 2], [3.15, 5.6, 1.995, 3.46, 7.6, 2.32, 2]], [[8.48, 0.2, 0.75, 8.95, 0.34, 1.42, 2]]);
+  const B = [[0.15, 4.6225, 0.35], [0.15, 5.072, 0.75], [0.15, 5.522, 1.15], [0.8, 6.422, 1.8]].map(([w, y, z]) => [10.2, y - w - 0.14, z - 0.42, 10.3, y + w + 0.14, z + 0.3, 1]).concat([[0.15, 7.563, 1.3], [0.2, 7.963, 1.7]].map(([w, y, z]) => [5.98, y - w - 0.14, z - 0.4, 6.05, y + w + 0.14, z + 0.3, 1]), [[3.15, 5.8, 1.635, 3.46, 7.8, 1.985, 2], [3.15, 5.8, 1.995, 3.46, 7.8, 2.32, 2]], [[8.48, 0.2, 0.75, 8.95, 0.34, 1.42, 2]]);
   ctx.modelRoot.traverse((o) => {
     if (!o.isMesh || !o.material.lightMap) return; let q = o; while (q) { if (/^(Move_|Door_|Cat_)/.test(q.name)) return; q = q.parent; }
     const g = o.geometry, p = g.attributes.position, uv = g.attributes.uv1, ix = g.index; if (!uv || !ix) return;

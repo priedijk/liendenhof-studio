@@ -4,13 +4,14 @@
 // Plan coordinates: x east, y north, z up, in metres. Every piece in CATALOG has its front towards -y; ORIGINAL holds the
 // direction that the piece of the model faces.
 import { sofa, woodSofa, pouf, tableRound, tableNest, tableRect, chairShell, chairWood, chairCord, deskChair, raceChair, rug, cabinet, bookcase, nightstand, bed,
-  lampTripod, lampSlim, lampArc, lampTable, pendantBamboo, deskAlex, pcTower, giraffe, vases, basket, kentia, pachira, olive, snake, monstera, calathea, pilea, fern, catStep, catTree, litterBox, feeder, towels } from './furniture.js';
+  lampTripod, lampSlim, lampArc, lampTable, lampUplight, lampNymo, loungeCorner, pendantBamboo, deskAlex, pcTower, speaker, displates, giraffe, vases, basket, kentia, pachira, olive, snake, monstera, calathea, pilea, fern, catStep, catTree, litterBox, feeder, towels } from './furniture.js';
 
 const FABRICS = [['Oat', '#cfc5b4'], ['Ivory', '#e6dfd2'], ['Sand', '#b3a594'], ['Sage', '#929c83'], ['Olive', '#66694b'], ['Terracotta', '#a9634a'], ['Rust', '#b4542b'],
   ['Ochre', '#b98d4a'], ['Dusty blue', '#7f929e'], ['Teal', '#1f5a5c'], ['Plum', '#6d3148'], ['Navy', '#33425a'], ['Grey', '#8b8a87'], ['Charcoal', '#454547']];
 const LEATHERS = [['Dark blue', '#2c374d'], ['Black', '#232325'], ['Cognac', '#8f5230'], ['Dark brown', '#46301f'], ['Olive', '#4c4f38'], ['Stone', '#a89a87']];
-const WOODS = [['Light oak', '#dfc094'], ['Natural oak', '#bd9468'], ['Bamboo', '#f0d4a6'], ['Walnut', '#7a5238'], ['White', '#f1eee8'], ['Black', '#302d2a']];
-export const TONES = { fabric: FABRICS, leather: LEATHERS, wood: WOODS };
+const WOODS = [['Light oak', '#dfc094'], ['Natural oak', '#bd9468'], ['Bamboo', '#f0d4a6'], ['Walnut', '#7a5238'], ['Acacia', '#9b6a43'], ['White', '#f1eee8'], ['Black', '#302d2a']];
+const METALS = [['Black', '#262628'], ['Grey', '#4a4b4d'], ['Brass', '#b8935a'], ['White', '#eeece6']];
+export const TONES = { fabric: FABRICS, leather: LEATHERS, wood: WOODS, metal: METALS };
 
 export const CATALOG = {   // type: { label, variants: { key: [name, tone, default colour, build] } }
   sofa: { label: 'Sofa', variants: {
@@ -21,6 +22,10 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     four: ['Wide · 260 cm', 'fabric', 'Grey', (b, c) => sofa(b, c, { w: 2.6, d: 1.0 })],
     corner_left: ['Chaise left · 260 × 160 cm', 'fabric', 'Oat', (b, c) => sofa(b, c, { w: 2.6, chaise: 'left' })],
     corner_right: ['Chaise right · 260 × 160 cm', 'fabric', 'Oat', (b, c) => sofa(b, c, { w: 2.6, chaise: 'right' })] } },
+  lounge: { label: 'Lounge sofa', variants: {   // low seats for the balcony
+    corner: ['Low corner, acacia · 225 × 162 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c)],
+    corner_right: ['Low corner, acacia, corner right · 225 × 162 cm', 'fabric', 'Oat', (b, c) => loungeCorner(b, c, { right: true })],
+    two: ['2-seat, acacia · 162 × 92 cm', 'fabric', 'Oat', (b, c) => woodSofa(b, c, { w: 1.62, d: 0.92, seats: 2, timber: '#9b6a43' })] } },
   armchair: { label: 'Armchair', variants: {
     oak: ['Oak frame · 70 cm', 'fabric', 'Ivory', (b, c) => woodSofa(b, c, { w: 0.7, d: 0.78, seats: 1, timber: '#dfc094' })],
     lounge: ['Armchair · 85 cm', 'fabric', 'Terracotta', (b, c) => sofa(b, c, { w: 0.85, d: 0.85, arm: 0.14, seats: 1 })],
@@ -31,6 +36,7 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     round: ['Round · Ø 80 cm', 'wood', 'Light oak', (b, c) => tableRound(b, c, { d: 0.8, h: 0.4, foot: 'three' })],
     drum: ['Ribbed drum · Ø 70 cm', 'wood', 'Walnut', (b, c) => tableRound(b, c, { d: 0.7, h: 0.35, foot: 'drum' })],
     rect: ['Rectangle · 110 × 60 cm', 'wood', 'Natural oak', (b, c) => tableRect(b, c, { w: 1.1, d: 0.6, h: 0.4, frame: 'metal' })],
+    low: ['Low, outdoor · 60 × 60 cm', 'wood', 'Acacia', (b, c) => tableRect(b, c, { w: 0.6, d: 0.6, h: 0.32 })],
     side: ['Side table · Ø 45 cm', 'wood', 'Black', (b, c) => tableRound(b, c, { d: 0.45, h: 0.5, foot: 'pedestal' })] } },
   dining: { label: 'Dining table', variants: {
     round: ['Round, ribbed foot · Ø 120 cm', 'wood', 'Light oak', (b, c) => tableRound(b, c, { d: 1.2, h: 0.75, decor: 'dining' })],
@@ -78,11 +84,14 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
   lamp: { label: 'Floor lamp', variants: {
     slim: ['Slim, linen shade · 155 cm', 'wood', 'Light oak', lampSlim],
     tripod: ['Tripod · 150 cm', 'wood', 'Natural oak', lampTripod],
-    arc: ['Arc · 185 cm', 'wood', 'Black', lampArc] } },
+    arc: ['Arc · 185 cm', 'wood', 'Black', lampArc],
+    nymo: ['Black shade, brass inside, brass foot · 163 cm', '', '', lampNymo],
+    uplight: ['Uplight, white bowl · 180 cm', 'metal', 'Black', lampUplight] } },
   tablelamp: { label: 'Table lamp', variants: {   // these stand on the piece below them
     ceramic: ['Ceramic, linen shade · 42 cm', 'fabric', 'Sand', (b, c) => lampTable(b, c, 'ceramic')],
     paper: ['Paper globe · 32 cm', 'wood', 'Light oak', (b, c) => lampTable(b, c, 'paper')],
-    desk: ['Desk lamp · 43 cm', 'wood', 'Black', (b, c) => lampTable(b, c, 'desk')] } },
+    desk: ['Desk lamp · 43 cm', 'wood', 'Black', (b, c) => lampTable(b, c, 'desk')],
+    clamp: ['Clamp lamp, spring arm · 45 cm', 'metal', 'Grey', (b, c) => lampTable(b, c, 'clamp')] } },
   desk: { label: 'Desk', variants: {
     alex: ['White drawer unit · 220 × 80 cm', 'wood', 'Light oak', (b, c) => deskAlex(b, c)],
     alex200: ['White drawer unit · 200 × 80 cm', 'wood', 'Light oak', (b, c) => deskAlex(b, c, { w: 2.0 })],
@@ -107,6 +116,8 @@ export const CATALOG = {   // type: { label, variants: { key: [name, tone, defau
     giraffe: ['Wooden giraffe · 90 cm', 'wood', 'Natural oak', (b, c) => giraffe(b, c)],
     giraffe70: ['Wooden giraffe · 70 cm', 'wood', 'Natural oak', (b, c) => giraffe(b, c, { h: 0.7 })],
     pc: ['PC tower · Lancool 216', 'wood', 'Black', pcTower],
+    speaker: ['Bookshelf speaker · 29 cm', '', '', speaker],
+    displates: ['Two metal prints · 32 × 45 cm', '', '', displates],
     vases: ['Vases with branches', 'fabric', 'Sage', vases],
     basket: ['Basket with a blanket', 'fabric', 'Oat', basket] } },
   plant: { label: 'Plant', variants: {   // the tone is the colour of the pot
@@ -140,21 +151,28 @@ export const STYLES = {
   home: { name: 'Our design',
     pieces: { swap: { sofa: { v: 'leather', c: 'Dark blue' }, coffee_table: { v: 'nest', c: 'Light oak' }, rug: { v: 'wool', c: 'Ivory' }, sideboard: { v: 'games', c: 'Light oak' },
       cat_tree: { v: 'tall', c: 'Light oak' }, ...each(['step1', 'step2', 'step3', 'step5'], { v: 'small', c: 'Light oak' }), step4: { v: 'long', c: 'Light oak' }, step6: { v: 'wide', c: 'Light oak' },
-      dining_table: { v: 'round', c: 'Light oak' }, ...each(SETS[0], { v: 'cord', c: 'Light oak' }), pendant: { v: 'bamboo', c: 'Bamboo' }, floor_lamp: { v: 'slim', c: 'Light oak' },
-      bed: { v: 'w160', c: 'Light oak' }, ...each(SETS[1], { v: 'drawer', c: 'Light oak' }), desk: { v: 'alex', c: 'Light oak' }, office_chair: { v: 'race', c: 'Grey' }, rug_bedroom: { v: 'r160', c: 'Ivory' }, rug_study: { v: 'runner', c: 'Oat' },
+      dining_table: { v: 'round', c: 'Light oak' }, ...each(SETS[0], { v: 'cord', c: 'Light oak' }), pendant: { v: 'bamboo', c: 'Bamboo' }, floor_lamp: { v: 'nymo' },
+      bed: { v: 'w160', c: 'Light oak' }, ...each(SETS[1], { v: 'drawer', c: 'Light oak' }), desk: { v: 'alex200', c: 'Light oak' }, office_chair: { v: 'race', c: 'Grey' }, rug_bedroom: { v: 'r160', c: 'Ivory' }, rug_study: { v: 'runner', c: 'Oat' },
       plant_big: { v: 'kentia', c: 'Sand' }, plant_small: { v: 'pachira', c: 'Ivory' }, plant_kitchen: { v: 'calathea', c: 'Sage' } },
       added: [{ id: 'add_home_chair', type: 'armchair', v: 'oak', c: 'Ivory', x: 8.1, y: 9.5, rot: -0.3 },
         { id: 'add_home_side', type: 'sideboard', v: 'niche', c: 'Light oak', x: 5.42, y: 3.79, rot: 0 }, { id: 'add_home_vases', name: 'Vases', type: 'decor', v: 'vases', c: 'Sage', x: 5.0, y: 3.8, rot: 0 }, { id: 'add_home_lamp1', type: 'tablelamp', v: 'ceramic', c: 'Sand', x: 5.95, y: 3.82, rot: 0 },
         { id: 'add_home_giraffe', name: 'Wooden giraffe', type: 'decor', v: 'giraffe', c: 'Natural oak', x: 9.15, y: 9.93, rot: Math.PI }, { id: 'add_home_case', type: 'bookcase', v: 'tall', c: 'Light oak', x: 3.36, y: 4.75, rot: W },
-        { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 10.03, y: 6.89, rot: 0 },
-        { id: 'add_home_catbed', type: 'cattree', v: 'window', c: 'Light oak', x: 7.3, y: 9.95, rot: 0 }, { id: 'add_home_food', type: 'catcare', v: 'food', c: 'Light oak', x: 10.145, y: 5.03, rot: E },
-        { id: 'add_home_litter', type: 'catcare', v: 'litter', c: 'Light oak', x: 5.76, y: 2.532, rot: Math.PI }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
+        { id: 'add_home_basket', name: 'Basket', type: 'decor', v: 'basket', c: 'Oat', x: 3.47, y: 8.12, rot: 0 },
+        { id: 'add_home_catbed', type: 'cattree', v: 'window', c: 'Light oak', x: 7.3, y: 9.95, rot: 0 }, { id: 'add_home_food', type: 'catcare', v: 'food', c: 'Light oak', x: 9.97, y: 4.27, rot: Math.PI },
+        { id: 'add_home_litter', type: 'catcare', v: 'litter', c: 'Light oak', x: 5.76, y: 2.532, rot: Math.PI },
+        { id: 'add_home_litter2', type: 'catcare', v: 'litter', c: 'Light oak', x: 8.62, y: 0.57, rot: Math.PI }, { id: 'add_home_pilea', type: 'plant', v: 'pilea', c: 'Terracotta', x: 6.46, y: 7.24, rot: 0 },
         { id: 'add_home_lamp2', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 4.5, rot: W }, { id: 'add_home_lamp3', type: 'tablelamp', v: 'paper', c: 'Light oak', x: 0.42, y: 6.85, rot: W },
-        { id: 'add_home_lamp4', type: 'tablelamp', v: 'desk', c: 'Black', x: 3.4, y: 7.15, rot: W }, { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.45, rot: W }] },
-    // the table stands at the green wall: the route from the kitchen and the hall to the window stays free
-    layout: { sofa: [9.8, 8.14, 0], coffee_table: [8.55, 8.06, -90], rug: [8.75, 8.12, 90], floor_lamp: [10.04, 9.37, 0], dining_table: [9.52, 5.78, 0], pendant: [9.52, 5.78, 0],
-      ...Object.fromEntries([[1, 262], [2, 98], [3, 207], [4, 153]].map(([n, a]) => [`chair${n}`, [9.52 + Math.cos((a * Math.PI) / 180) * 0.7, 5.78 + Math.sin((a * Math.PI) / 180) * 0.7, a + (n % 2 ? 90 : -90)]])),
-      desk: [3.61, 6.59, 0], office_chair: [4.46, 6.6, 0] } },
+        { id: 'add_home_pc', name: 'PC tower', type: 'decor', v: 'pc', c: 'Black', x: 3.46, y: 7.57, rot: W },
+        // the study: indirect light only (user, 2026-12-17): the user's clamp lamp, turned up, at the end of the desk, and one uplight between the cat tree and the opening
+        { id: 'add_home_lamp5', type: 'tablelamp', v: 'clamp', c: 'Grey', x: 3.32, y: 5.85, rot: 1.1 }, { id: 'add_home_lamp6', type: 'lamp', v: 'uplight', c: 'Black', x: 5.85, y: 7.18, rot: 0 },
+        { id: 'add_home_spk1', name: 'Speaker', type: 'decor', v: 'speaker', x: 3.35, y: 6.11, rot: W }, { id: 'add_home_spk2', name: 'Speaker', type: 'decor', v: 'speaker', x: 3.36, y: 7.32, rot: W },
+        // the user's Displates: the one free wall of the study, next to its door, seen from the desk chair; their red and teal stay out of the calm living room
+        { id: 'add_home_plates', name: 'Displates', type: 'decor', v: 'displates', x: 5.08, y: 4.14, rot: Math.PI, lift: 0.97 },
+        { id: 'add_home_lounge', type: 'lounge', v: 'corner_right', c: 'Oat', x: 4.165, y: 9.57, rot: Math.PI }] },
+    // the table stands near the green wall, a chair at each diagonal (user, 2026-12-17): the route from the kitchen and the hall to the window stays free
+    layout: { sofa: [9.8, 8.14, 0], coffee_table: [8.55, 8.06, -90], rug: [8.75, 8.12, 90], floor_lamp: [10.02, 9.38, 0], dining_table: [9.36, 5.8, 0], pendant: [9.36, 5.8, 0],
+      ...Object.fromEntries([[1, 225], [2, 45], [3, 135], [4, 315]].map(([n, a]) => [`chair${n}`, [9.36 + Math.cos((a * Math.PI) / 180) * 0.7, 5.8 + Math.sin((a * Math.PI) / 180) * 0.7, a + (n % 2 ? 90 : -90)]])),
+      desk: [3.61, 6.79, 0], office_chair: [4.46, 6.79, 0] } },
   plan: { name: 'My plan' },
   empty: { name: 'Empty', pieces: { gone: EVERYTHING }, paint: { Living: '#f2f2f0', 'Bedroom 1': '#f2f2f0', Study: '#f2f2f0' } },
   minimalist: { name: 'Minimalist', floor: 'pvc_light', prints: ['lines', 'sun'],

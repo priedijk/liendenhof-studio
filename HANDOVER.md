@@ -1,11 +1,11 @@
 # Handover: home studio
 
-State of 2026-12-17, after round 7 (commit `de42d22`). Written for a new Claude session on the PC with Blender.
+State of 2026-12-17, after round 8. Written for a new Claude session on the PC with Blender.
 
 | Document | Content |
 | --- | --- |
 | This file | The state, the choices of the user, how the code works, the traps, the tests |
-| [NEXT_ROUND.md](NEXT_ROUND.md) | The wishes for round 8, with sizes, positions and prices. Nothing of it is built yet |
+| [NEXT_ROUND.md](NEXT_ROUND.md) | The wishes and findings for round 9. Nothing of it is built yet |
 | [README.md](README.md) | The design, the keys, the files, how to publish |
 | `HANDOVER.md` in the private repository `liendenhof-renovation` | The Blender model `apartment.py`: how to build, bake and export |
 
@@ -41,31 +41,31 @@ Work on one PC at a time. Pull before you start and push when you stop.
 | Piece | Facts |
 | --- | --- |
 | Sofa | Two seats, dark blue leather, **matte**, 2 m wide |
-| Desk | 80 cm deep, 200 or 220 cm wide (not measured; the model has 220). White ALEX unit right, two legs left |
+| Desk | 200 x 80 cm (user, 2026-12-17). White ALEX unit right, two legs left |
 | PC | Lian Li Lancool 216, black, on the right side. No light on the parts inside |
 | Screens | 34-inch ultrawide in the middle, 25-inch on the left, on one dual arm |
 | Chair | Secretlab Omega, black and grey |
-| Lamps | SINNERLIG bamboo (dining table), NYMÖ / SKAFTET floor lamp, JAKOBSBYN globe (bedroom) |
+| Lamps | SINNERLIG bamboo (dining table), NYMÖ / SKAFTET floor lamp, JAKOBSBYN globe (bedroom), a dark grey spring-arm clamp lamp (desk, shade turned up) |
+| Desk things | Two walnut bookshelf speakers, a white dual monitor arm |
+| Wall | Two Displates (metal, 32 x 45): a red sun with a cherry tree, teal mountains with a sunrise |
 | Other | Wooden giraffe (90 cm in the model), two Rotterdam prints, terracotta bathroom tiles, sand kitchen, green walls |
 
-The grey round table with black legs will be sold.
+Not moving along: the grey round table with black legs and its two grey chairs, the mango TV stand, the old TV. The KALLAX: not decided.
 
 ### Approved by the user
-Round light oak table of 120 cm, PAX wardrobes in grey-beige, a ceiling hook for the bamboo lamp, inside doors in warm white,
+Round light oak table of 120 cm with a chair at each diagonal, the 65-inch TV, a second litter box, the L-shaped lounge on the balcony, PAX wardrobes in grey-beige, a ceiling hook for the bamboo lamp, inside doors in warm white,
 olive or brown bedroom curtains (olive is in the model).
 
 ### Proposed, not confirmed
 Oak sliding door with ribbed glass, sideboard in the hall, ribbed oak washbasins with lit mirrors, the armchair at the window,
-the 65-inch TV (a 55-inch version is in the list), the litter cabinet in the hall.
+the litter cabinet in the hall, the second litter box in the bathroom, the Displates next to the study door, the metal rule
+(stainless steel in the kitchen and bathroom, brass on the floor lamps, black for the rest; the user prefers brass, black is fine).
 
 ## Open questions for the user
 
-1. Dining table: is the layout with the chairs at the diagonals right? (NEXT_ROUND.md, part 4)
-2. Which size is the TV?
-3. One litter box is in the design. The usual advice is one more than the number of cats, so three. Add more?
-4. How wide is the desk, 200 or 220 cm?
-5. Do the front fans of the PC have light?
-6. Keep the armchair?
+1. Do the front fans of the PC have light?
+2. Keep the armchair?
+3. See NEXT_ROUND.md: the study window, the ceilings, the KALLAX, the cat flap.
 
 The user will measure each room and make photos. Ask for a photo of the view from each window: it gives the largest visible gain.
 Put this material in `input/`. Git ignores that folder, because this repository is public.
@@ -84,22 +84,37 @@ Put this material in `input/`. Git ignores that folder, because this repository 
 - A visitor keeps the old layout in the browser. After a change in `home`, the user must click **Our design** one time.
 - Open the page with `#debug` to get `window.__wt` with all test functions.
 
-## Additions to NEXT_ROUND.md
+## Round 8 (2026-12-17, published as `?v=8`)
 
-Found in the code on 2026-12-17. These points are not in that file.
+Studio:
+- Living room: the curtains are denser (opacity 0.8, `shade` at least 1.4); `floor_lamp` is the NYMÖ / SKAFTET (`lamp` / `nymo`).
+- Dining: table at (9.36, 5.80), a chair at each diagonal. The basket went to the study window (3.47, 8.12), the food to the side
+  of the tall kitchen cabinets (9.97, 4.27); a second litter box stands in the bathroom (8.62, 0.57).
+- Study: desk `alex200` at (3.61, 6.79), like the model; the left screen is turned more towards the chair. Two lamps only (user):
+  the user's clamp lamp (`tablelamp` / `clamp`) at the left end of the desk, shade up, and an uplight (`lamp` / `uplight`, black;
+  brass is in the colours) at (5.85, 7.18). Two speakers (`decor` / `speaker`), the left one between the lamp and the monitor arm.
+  The Displates (`decor` / `displates`, a wall piece) hang one above the other between the study door and the wardrobe.
+- Balcony: `lounge` type: `corner`, `corner_right` (in our design, at (4.165, 9.57)) and `two` (a NÄMMARÖ-like 2-seater). A low
+  acacia table `coffee` / `low`. New tone `metal` (black, grey, brass, white) and the wood `Acacia`.
+- The lamp shader has eight places (`LAMP_N`) and stops at the first empty one. An uplight (`b.up` in furniture.js, `m.lampUp`) takes
+  two places: its bowl lights only what is above it, and a soft source under the ceiling (`CEIL_GLOW`) stands for the bounce.
+- Glass with `transmission` makes three.js draw the whole flat a second time each frame. The model's smoked globe has it, so
+  `index.html` turns every transmission material into plain transparency, like the rice-paper panes. Check this after each new model.
 
-- **The lamp shader has six places** (`LAMP_N`, and the number 6 in `bakedShader`), and **Our design** uses all six: hall, two
-  bedside lamps, desk, floor lamp, pendant. The study plan makes nine. The shader takes the six lamps nearest to you, so a lamp
-  in another room goes out while you can see it. Raise the number, or first choose the lamps of the rooms in view. Each place costs
-  time for each pixel, and the study is the slowest room (52-56 fps), so measure it.
-- The basket is now at (10.03, 6.89) and the food place at (10.145, 5.03).
-- Keep the hall free: a litter cabinet at (3.69, 2.53) closed the way to the bedroom. It stands at (5.76, 2.532) now. After each move,
-  run the function test; it walks to the bedroom.
-- **The kitchen must be the one of the Superkeukens order** (confirmed by the user on 2026-12-17; NEXT_ROUND.md, part 5). It also needs
-  changes in `index.html`. The values there are those of the model now, not of the order:
-  - `TOPS` and `plant_kitchen` in `LOOSE` (`up`): worktop 0.96 now, 0.972 in the order.
-  - `TALL` and `tallBox`: top of the tall cabinets 2.33 now, 2.31 in the order. The order also changes the widths, so check the box.
-  - The shop still measures on site, so take the sizes from the model after the change, not from this list.
+Model (the bake of 2026-12-17):
+- The kitchen of the Superkeukens order: zand and Mahal Mist by default (`KITCHEN_KEY` -v4), top at 97.2 cm, 72 cm wall cabinets to
+  2.31, a 60 cm hob and a hood in the wall cabinet, a flush steel sink, a compact black oven, five spots under the wall cabinets; the
+  tall cabinets have long doors (one joint at 0.87, no flaps: the shop's drawing) and stop at 2.31 (`lowerTall` in `index.html` now does nothing when the model is already low).
+- RUNNEN-like acacia decking on the balcony; the baked lounge and the pavers are gone. The JAKOBSBYN smoked globe in the bedroom.
+  No ceiling light in the study. Desk 200 cm (its window end stayed).
+- Changed in the studio for this model: `TOPS` 0.972, `plant_kitchen` up 0.972, `TALL` 2.31, `tallBox`, the four living-room cat
+  steps 4.5 cm north (`LOOSE`, `STEPS`, `tools/find-wall-light.mjs`), `rug_study`, `study_books`, `shelfBooks` 20 cm north,
+  `SPOTS` in `tools/fill-floor-light.py`, and `wall_warm_white.jpg` in `tools/fill-wall-light.py`.
+- The first full bake stopped with "Maximum GPU image size or available GPU memory was likely exceeded" while the studio was open in a
+  browser. Close every studio tab before a bake.
+
+Speed on the PC with the RX 7800 XT (capped at 100 fps): old and new the same, kitchen 100, study 100, walking 101, living room 62-74.
+Not measured on the laptop.
 
 ## A new model from Blender
 
@@ -122,6 +137,8 @@ Follow "A new model from Blender" in the README. Also:
 ## Tests
 
 The tests start their own server and a hidden Chrome. Install one time in this folder: `npm install --no-save puppeteer-core`.
+Without Chrome, set `CHROME` to `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`. The fill tools need `numpy`
+and `pillow`; where pip refuses to install into Python, make a venv for them.
 
 | Command | Checks |
 | --- | --- |
@@ -141,7 +158,7 @@ laptop on battery gives about half (25-30), for the old and the new version. So 
 
 1. Run `functions`, `places` and `speed`, one after the other. When a test says "The browser is already running", run it again.
 2. After a change in a cat, the giraffe or a texture: `tools/make-stock.mjs`. After a change in a style: `tools/make-thumbnails.mjs`.
-3. Raise `?v=7` in `index.html` and in the README.
+3. Raise `?v=8` in `index.html` and in the README.
 4. Ask the user, commit, push, wait a minute, run `live`.
 
 ## Known limits

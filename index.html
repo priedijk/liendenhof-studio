@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css?v=7">
+<link rel="stylesheet" href="ui.css?v=8">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
@@ -118,7 +118,7 @@
 
 <script type="importmap">
 { "imports": {
-    "./avatar.js": "./avatar.js?v=7", "./catalog.js": "./catalog.js?v=7", "./cats.js": "./cats.js?v=7", "./furniture.js": "./furniture.js?v=7", "./light.js": "./light.js?v=7", "./stock.js": "./stock.js?v=7", "./studio.js": "./studio.js?v=7", "./ui.js": "./ui.js?v=7", "./views.js": "./views.js?v=7",
+    "./avatar.js": "./avatar.js?v=8", "./catalog.js": "./catalog.js?v=8", "./cats.js": "./cats.js?v=8", "./furniture.js": "./furniture.js?v=8", "./light.js": "./light.js?v=8", "./stock.js": "./stock.js?v=8", "./studio.js": "./studio.js?v=8", "./ui.js": "./ui.js?v=8", "./views.js": "./views.js?v=8",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -250,13 +250,16 @@ let eveTarget = 0, eveLoaded = null, mixShown = -1, dayBg = null;
 // lamps on a movable piece (meta.lamps and the lamps of the catalogue) are not in the evening bake: the baked materials
 // add them live, wherever the piece stands. No shadows, so each lights only the room it stands in (plus a little bounce).
 let LAMP_K = 1.0;                                      // Cycles watts -> lightmap irradiance (matched to the old bake)
-const LAMP_N = 6, six = (make) => Array.from({ length: LAMP_N }, make);   // the six lamps nearest to you
-const LAMPS = { pos: { value: six(() => new THREE.Vector3()) }, pow: { value: six(() => 0) }, box: { value: six(() => new THREE.Vector4()) } };
+// An uplight takes two places: its bowl lights only what is above it (the ceiling), and a soft source under the ceiling stands for
+// the light that the ceiling throws back down. The list is sorted by distance, so the shader stops at the first empty place.
+const LAMP_N = 8, six = (make) => Array.from({ length: LAMP_N }, make);   // the eight lamps nearest to you
+const LAMPS = { pos: { value: six(() => new THREE.Vector3()) }, pow: { value: six(() => 0) }, box: { value: six(() => new THREE.Vector4()) }, up: { value: six(() => 0) } };
+const CEIL_GLOW = 2.25;   // the height of the soft source of an uplight
 function bakedShader(s) {   // lightmap only: drop direct lights, ambient and the environment's diffuse; keep reflections
   s.uniforms.lightMap2 = this.userData.lm2 || { value: this.lightMap };
   s.uniforms.lmMix = LM_MIX; s.uniforms.lmScale2 = LM_SCALE2;
   for (const k of Object.keys(SURFACE)) s.uniforms[k] = SURFACE[k]; s.uniforms.surf = { value: this.userData.surf || 0 };
-  s.uniforms.lampPos = LAMPS.pos; s.uniforms.lampPow = LAMPS.pow; s.uniforms.lampBox = LAMPS.box;
+  s.uniforms.lampPos = LAMPS.pos; s.uniforms.lampPow = LAMPS.pow; s.uniforms.lampBox = LAMPS.box; s.uniforms.lampUp = LAMPS.up;
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLampW;')
     .replace('#include <project_vertex>', '#include <project_vertex>\n\tvLampW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
@@ -266,17 +269,20 @@ function bakedShader(s) {   // lightmap only: drop direct lights, ambient and th
       THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_(POINT|SPOT|RECT_AREA)_LIGHTS > 0/g, '0 > 0'))   // the sun stays
     .replace('#include <lightmap_pars_fragment>',
       '#include <lightmap_pars_fragment>\nuniform sampler2D lightMap2;\nuniform float lmMix;\nuniform float lmScale2;\n' +
-      'uniform vec3 lampPos[ 6 ];\nuniform float lampPow[ 6 ];\nuniform vec4 lampBox[ 6 ];\nvarying vec3 vLampW;' + SURFACE_PARS)
+      `uniform vec3 lampPos[ ${LAMP_N} ];\nuniform float lampPow[ ${LAMP_N} ];\nuniform vec4 lampBox[ ${LAMP_N} ];\nuniform float lampUp[ ${LAMP_N} ];\nvarying vec3 vLampW;` + SURFACE_PARS)
     .replace('#include <lights_fragment_maps>',
       'irradiance = vec3( 0.0 );\n' +
       THREE.ShaderChunk.lights_fragment_maps.replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;',
         'vec3 lightMapIrradiance = mix( lightMapTexel.rgb, texture2D( lightMap2, vLightMapUv ).rgb * lmScale2, lmMix ) * lightMapIntensity;') +
       '\n\tiblIrradiance = vec3( 0.0 );' +
       '\n\tif ( lmMix > 0.0 ) { vec3 lampN = inverseTransformDirection( normal, viewMatrix );' +
-      '\n\tfor ( int i = 0; i < 6; i ++ ) {' +
-      '\n\t\tvec3 lv = lampPos[ i ] - vLampW; float r2 = max( dot( lv, lv ), 0.04 ); vec4 b = lampBox[ i ];' +
+      `\n\tfor ( int i = 0; i < ${LAMP_N}; i ++ ) {` +
+      '\n\t\tif ( lampPow[ i ] <= 0.0 ) break;' +
+      '\n\t\tfloat up = lampUp[ i ];   // 0 a lamp, 1 the bowl of an uplight (only upwards), 2 its soft glow under the ceiling' +
+      '\n\t\tvec3 lv = lampPos[ i ] - vLampW; float r2 = max( dot( lv, lv ), up > 1.5 ? 0.8 : 0.04 ); vec4 b = lampBox[ i ];' +
       '\n\t\tfloat inRoom = step( b.x, vLampW.x ) * step( vLampW.x, b.z ) * step( b.y, vLampW.z ) * step( vLampW.z, b.w );' +
-      '\n\t\tirradiance += vec3( 1.0, 0.72, 0.46 ) * lampPow[ i ] * inRoom * ( max( dot( lampN, lv * inversesqrt( r2 ) ), 0.0 ) + 0.12 ) / r2;' +
+      '\n\t\tif ( up > 0.5 && up < 1.5 ) inRoom *= smoothstep( 0.0, 0.25, -lv.y );' +
+      '\n\t\tirradiance += vec3( 1.0, 0.72, 0.46 ) * lampPow[ i ] * inRoom * ( max( dot( lampN, lv * inversesqrt( r2 ) ), 0.0 ) + ( up > 0.5 ? 0.04 : 0.12 ) ) / r2;' +
       '\n\t} }' + SURFACE_MAIN);
 }
 function updateLamps() {   // follow the pieces; strength fades in with the evening mix
@@ -285,11 +291,13 @@ function updateLamps() {   // follow the pieces; strength fades in with the even
     if (m.gone || (m.id === 'pendant' && Math.hypot(m.x - m.origin[0], m.y - m.origin[1]) < 0.4)) continue;   // at its first place, its light is in the evening bake
     const l = (meta.lamps || []).find((q) => q.move === m.id), at = m.custom ? m.lampAt : l && [l.pos[0] - m.origin[0], l.pos[1] - m.origin[1], l.pos[2]]; if (!at) continue;
     const [x, y] = rotXY(m, at[0], at[1]), room = roomAt(x, y); if (!room) continue;
-    list.push({ x, y, z: at[2] + (m.z || 0), room, watts: !m.custom ? l.watts : m.top ? 12 : 38, far: Math.hypot(x - me.x, y - me.y) });
+    const z = at[2] + (m.z || 0), far = Math.hypot(x - me.x, y - me.y);
+    if (m.custom && m.lampUp) list.push({ x, y, z, room, watts: m.top ? 14 : 34, up: 1, far }, { x, y, z: CEIL_GLOW, room, watts: m.top ? 10 : 30, up: 2, far });
+    else list.push({ x, y, z, room, watts: !m.custom ? l.watts : m.top ? 12 : 38, up: 0, far });
   }
   list.sort((a, b) => a.far - b.far);
   for (let i = 0; i < LAMP_N; i++) {
-    const l = list[i]; LAMPS.pow.value[i] = l ? k * l.watts : 0; if (!l) continue;
+    const l = list[i]; LAMPS.pow.value[i] = l ? k * l.watts : 0; LAMPS.up.value[i] = l ? l.up : 0; if (!l) continue;
     LAMPS.pos.value[i].copy(P3(l.x, l.y, l.z));
     let r = l.room.rect;
     if (/Living|Kitchen/.test(l.room.name))   // open plan: one space
@@ -676,9 +684,11 @@ const CARVE = [['wardrobe', 'Oak furniture', [5.39, 6.03, 4.135, 5.35, -0.01, 2.
   ...[['White gloss', 0.835, 1.2], ['White matt', 0.86, 1], ['Brushed steel', 0.86, 1.2], ['Oak furniture', 0.4, 0.86], ['LED warm', 1.2, 2.05]].map(([m, a, b]) => ['sink', m, [8.28, 9.23, 1.555, 2.045, a, b]]),   // the first washbasins
   ...['White gloss', 'Brushed steel', 'Oak furniture'].map((m) => ['sink', m, [1.33, 1.77, 2.295, 2.525, 0.5, 1.1]]), ['sink', 'Pot', [0.22, 0.5, 2.9, 3.2, 1.2, 1.6]],
   ['bathoak', 'Oak furniture', [7.455, 8.215, 0.215, 0.865, -0.01, 2.32]], ['bathoak', 'Oak furniture', [0.215, 0.515, 2.28, 3.215, 1.19, 1.24]]];
-const TALL = 2.33, tallBox = [9.66, 10.28, 2.89, 4.15];   // the tall cabinets stop at the height of the wall cabinets; above them it is open
-function lowerTall(root) {
-  root.updateMatrixWorld(true); const v = new THREE.Vector3(), [x0, x1, y0, y1] = tallBox;
+const TALL = 2.31, tallBox = [9.66, 10.28, 2.89, 4.19];   // the tall cabinets stop at the height of the wall cabinets; above them it is open
+function lowerTall(root) {   // for a model whose tall cabinets still reach the ceiling; since 2026-12-17 the model stops them at 2.31 itself
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), [x0, x1, y0, y1] = tallBox; let high = false;
+  root.traverse((o) => { if (o.isMesh && /^Kitchen (greige|carcass)$/.test(o.material.name)) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count && !high; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); high = v.y > TALL + 0.01 && v.x > x0 && v.x < x1 && -v.z > y0 && -v.z < y1; } } });
+  if (!high) return;
   root.traverse((o) => {
     if (!o.isMesh || !/^Kitchen (greige|carcass)$/.test(o.material.name)) return; const p = o.geometry.attributes.position, back = o.matrixWorld.clone().invert();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > TALL && v.x > x0 && v.x < x1 && -v.z > y0 && -v.z < y1) { v.y = TALL; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); } }
@@ -779,6 +789,9 @@ function setupModel(root, lightmaps = {}) {
       }
     });
   }
+  root.traverse((o) => {   // the bedroom's smoked-glass globe (2026-12-17): the same trick, or it renders the whole flat a second time each frame
+    if (o.isMesh && o.material.transmission > 0) Object.assign(o.material, { transmission: 0, transparent: true, opacity: 0.55, depthWrite: false, roughness: 0.08 });
+  });
   // curtains (the study had a roman blind until 2026-10-30): drawn open; their glTF morph target 'closed' shuts them (E, like a door)
   curtains = (meta.curtains || []).map((c) => {
     const meshes = [];
@@ -786,7 +799,7 @@ function setupModel(root, lightmaps = {}) {
     return { ...c, curtain: true, meshes, c: 0, target: 0 };
   }).filter((c) => c.meshes.length);
   if (baked) lightCurtains(root, lightmaps);
-  for (const c of curtains) if (c.id === 'living') for (const m of c.meshes) { Object.assign(m.material, { transparent: true, opacity: 0.6 }); m.renderOrder = 3; }   // thin linen: you see the trees through it
+  for (const c of curtains) if (c.id === 'living') { c.shade = Math.max(c.shade, 1.4); for (const m of c.meshes) { Object.assign(m.material, { transparent: true, opacity: 0.8 }); m.renderOrder = 3; } }   // denser linen (user, 2026-12-16): light and shapes come through, no detail
   curtains.forEach(applyCurtain);
 
   // sun through the north windows, same direction as the Blender renders (already in the lightmaps when baked)
@@ -1827,7 +1840,7 @@ const KTOP_OPTS = {   // the user's Jetstone shortlist (2026-10-31); color: the 
   taj_royale:   { name: 'Taj Royale', note: 'Caesarstone 5212 · warm sand limestone look, short veins · with arizona beige', color: '#d9d0c0' },
   raw_concrete: { name: 'Raw Concrete', note: 'Caesarstone 4004 · warm grey-beige concrete, satin · contrast with zand', color: '#aea79e' },
 };
-const KITCHEN_KEY = 'home-studio-kitchen-v3';   // -v2 (2026-10-31): everyone starts on Rossa Nova; -v3 (2026-11-06): on zandgrijs
+const KITCHEN_KEY = 'home-studio-kitchen-v4';   // -v2 (2026-10-31): everyone starts on Rossa Nova; -v3 (2026-11-06): on zandgrijs; -v4 (2026-12-17): on zand + Mahal Mist, the order
 const frontMats = [], topMats = [], topCache = {};
 let kitchen = null;   // [front, top]
 function buildKitchenUI() {
@@ -1924,7 +1937,7 @@ function buildJoineryUI() {
     d.node.traverse((o) => { if (o.isMesh) slideParts.paper.push(o); });
     const b = new Build(); slidingLeaf(b, { w: d.length, grip: d.id === 'slide_s' ? 'n' : 's' }); b.finish(); d.node.add(b.group); slideParts.ribbed.push(b.group);
   }
-  const k = new Build(); shelfBooks(k); k.finish(); k.group.position.copy(P3(3.222, 6.5, 1.646)); k.group.rotation.y = Math.PI / 2; const tw = new Build(); rungTowels(tw); tw.finish(); tw.group.position.copy(P3(8.713, 0.296, 1.372)); for (const g of [k.group, tw.group]) { modelRoot.add(g); g.traverse((o) => { if (o.isMesh) { shades(o); joinery.mats.push({ mat: o.material }); } }); }
+  const k = new Build(); shelfBooks(k); k.finish(); k.group.position.copy(P3(3.222, 6.7, 1.646)); k.group.rotation.y = Math.PI / 2; const tw = new Build(); rungTowels(tw); tw.finish(); tw.group.position.copy(P3(8.713, 0.296, 1.372)); for (const g of [k.group, tw.group]) { modelRoot.add(g); g.traverse((o) => { if (o.isMesh) { shades(o); joinery.mats.push({ mat: o.material }); } }); }
   const r = new Build(), oak = wood('#dfc094'); r.box(6.2435, 4.68, 2.098, 6.322, 7.035, 2.168, oak, { r: 0.004, solid: false }); r.finish(); modelRoot.add(r.group); slideParts.ribbed.push(r.group);
   for (const g of slideParts.ribbed) g.traverse((o) => { if (o.isMesh && !joinery.mats.some((e) => e.mat === o.material)) joinery.mats.push({ mat: o.material }); });
   document.querySelectorAll('#slide-opts button').forEach((b) => b.addEventListener('click', () => setSlide(b.dataset.d)));
@@ -2360,16 +2373,16 @@ function saveLayout() {
 // Take the triangles inside a box out of the mesh and make a piece of them, lit in real time like the other furniture.
 const LOOSE = [
   { id: 'pendant', label: 'Pendant lamp', origin: [8.423, 5.973], box: [-0.22, -0.22, 0.22, 0.22], h: 2.6, from: { 'Black metal': [1.4, 2.61], 'LED warm': [1.4, 1.6] } },
-  { id: 'plant_kitchen', label: 'Small plant', origin: [7.713, 3.997], box: [-0.09, -0.09, 0.09, 0.09], reach: 0.36, top: true, up: 0.96, h: 0.47, from: { 'Plant leaf': [0.955, 1.6], 'Plant leaf light': [0.955, 1.6], Pot: [0.955, 1.3], Soil: [0.955, 1.3], Walnut: [1.07, 1.4] } },
+  { id: 'plant_kitchen', label: 'Small plant', origin: [7.713, 3.997], box: [-0.09, -0.09, 0.09, 0.09], reach: 0.36, top: true, up: 0.972, h: 0.47, from: { 'Plant leaf': [0.955, 1.6], 'Plant leaf light': [0.955, 1.6], Pot: [0.955, 1.3], Soil: [0.955, 1.3], Walnut: [1.07, 1.4] } },
   { id: 'rug_bedroom', label: 'Rug', origin: [1.98, 5.67], box: [-0.86, -1.2, 0.86, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
-  { id: 'rug_study', label: 'Rug', origin: [4.65, 6.59], box: [-0.6, -1.2, 0.6, 1.2], h: 0.02, from: { Rug: [0, 0.05] } },
-  { id: 'step1', label: 'Cat step', origin: [10.267, 4.5775], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.35, h: 0.15, cut: [10.01, 4.417, 10.2735, 4.737], from: { 'Oak furniture Y': [0.34, 0.51], 'Black metal': [0.34, 0.51] } },
-  { id: 'step2', label: 'Cat step', origin: [10.267, 5.027], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.75, h: 0.15, cut: [10.01, 4.867, 10.2735, 5.187], from: { 'Oak furniture Y': [0.74, 0.91], 'Black metal': [0.74, 0.91] } },
-  { id: 'step3', label: 'Cat step', origin: [10.267, 5.477], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 1.15, h: 0.15, cut: [10.01, 5.317, 10.2735, 5.637], from: { 'Oak furniture Y': [1.14, 1.31], 'Black metal': [1.14, 1.31] } },
-  { id: 'step4', label: 'Cat step', origin: [10.267, 6.377], box: [-0.246, -0.65, 0, 0.65], wall: true, up: 1.8, h: 0.15, cut: [10.01, 5.717, 10.2735, 7.037], from: { 'Oak furniture Y': [1.79, 1.96], 'Black metal': [1.79, 1.96] } },
+  { id: 'rug_study', label: 'Rug', origin: [4.65, 6.792], box: [-0.6, -1.0, 0.6, 1.0], h: 0.02, from: { Rug: [0, 0.05] } },
+  { id: 'step1', label: 'Cat step', origin: [10.267, 4.6225], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.35, h: 0.15, cut: [10.01, 4.462, 10.2735, 4.782], from: { 'Oak furniture Y': [0.34, 0.51], 'Black metal': [0.34, 0.51] } },
+  { id: 'step2', label: 'Cat step', origin: [10.267, 5.072], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 0.75, h: 0.15, cut: [10.01, 4.912, 10.2735, 5.232], from: { 'Oak furniture Y': [0.74, 0.91], 'Black metal': [0.74, 0.91] } },
+  { id: 'step3', label: 'Cat step', origin: [10.267, 5.522], box: [-0.246, -0.15, 0, 0.15], wall: true, up: 1.15, h: 0.15, cut: [10.01, 5.362, 10.2735, 5.682], from: { 'Oak furniture Y': [1.14, 1.31], 'Black metal': [1.14, 1.31] } },
+  { id: 'step4', label: 'Cat step', origin: [10.267, 6.422], box: [-0.246, -0.65, 0, 0.65], wall: true, up: 1.8, h: 0.15, cut: [10.01, 5.762, 10.2735, 7.082], from: { 'Oak furniture Y': [1.79, 1.96], 'Black metal': [1.79, 1.96] } },
   { id: 'step5', label: 'Cat step', origin: [6.014, 7.563], box: [-0.245, -0.15, 0, 0.15], wall: true, up: 1.3, h: 0.15, cut: [5.76, 7.403, 6.0185, 7.723], from: { 'Oak furniture Y': [1.29, 1.46], 'Black metal': [1.29, 1.46] } },
   { id: 'step6', label: 'Cat step', origin: [6.014, 7.963], box: [-0.245, -0.2, 0, 0.2], wall: true, up: 1.7, h: 0.15, cut: [5.76, 7.753, 6.0185, 8.173], from: { 'Oak furniture Y': [1.69, 1.86], 'Black metal': [1.69, 1.86] } },
-  { id: 'study_books', drop: true, origin: [3.32, 6.52], box: [0, 0, 0, 0], cut: [3.222, 5.68, 3.43, 7.35], h: 0, from: Object.fromEntries(['Black metal', 'Cushion sage', 'Front door', 'Linen', 'Walnut', 'White gloss', 'White matt', 'Dark glass'].map((k) => [k, [1.643, 2.29]])) },
+  { id: 'study_books', drop: true, origin: [3.32, 6.72], box: [0, 0, 0, 0], cut: [3.222, 5.88, 3.43, 7.55], h: 0, from: Object.fromEntries(['Black metal', 'Cushion sage', 'Front door', 'Linen', 'Walnut', 'White gloss', 'White matt', 'Dark glass'].map((k) => [k, [1.643, 2.29]])) },
   { id: 'bath_towel', drop: true, origin: [8.71, 0.3], box: [0, 0, 0, 0], cut: [8.5, 0.285, 8.92, 0.33], h: 0, from: { Linen: [0.79, 1.4] } }];   // drop: not in the studio; shelfBooks() and rungTowels() take their place
 function loosen(root) {
   root.updateMatrixWorld(true);
@@ -2392,7 +2405,7 @@ function loosen(root) {
   }
 }
 const owner = (o, m) => Object.defineProperty(o.userData, 'movable', { value: m, configurable: true, writable: true });   // not enumerable: a copy of the mesh must not try to copy the piece
-const TOPS = [[7.475, 2.2, 8.07, 4.385, 0.96]];   // the free end of the kitchen worktop: x0, y0, x1, y1, height
+const TOPS = [[7.475, 2.2, 8.07, 4.34, 0.972]];   // the free end of the kitchen worktop: x0, y0, x1, y1, height
 const topAt = (x, y) => TOPS.find((t) => x > t[0] && x < t[2] && y > t[1] && y < t[3]);
 function surface(m, x, y) {   // where a small piece (a lamp, a vase) stands: on the highest piece below it, or on the floor
   let z = topAt(x, y)?.[4] || 0, on = null;
@@ -2400,7 +2413,7 @@ function surface(m, x, y) {   // where a small piece (a lamp, a vase) stands: on
   return [z, on];
 }
 function setupMovables(root) {   // before setupCats: the cats' first walking grid must see the furniture
-  const STEPS = [[10, 4.42, 10.272, 5.64], [5.75, 7.4, 6.018, 8.18]], own = (q) => STEPS.some((s) => q[0] > s[0] && q[1] > s[1] && q[2] < s[2] && q[3] < s[3]);   // the cats' steps are loose pieces now
+  const STEPS = [[10, 4.46, 10.272, 5.69], [5.75, 7.4, 6.018, 8.18]], own = (q) => STEPS.some((s) => q[0] > s[0] && q[1] > s[1] && q[2] < s[2] && q[3] < s[3]);   // the cats' steps are loose pieces now
   staticCols = meta.collision.filter((q) => !own(q)); staticCatCols = (meta.cat_collision || meta.collision).filter((q) => !own(q)); loosen(root);
   for (const d of meta.movables || []) {
     const node = root.getObjectByName(d.node); if (!node) continue;

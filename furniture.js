@@ -128,7 +128,7 @@ for (let i = 0; i < 26; i++) { const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt
 const MARCH = [0.03, 0.07, 0.12, 0.19, 0.28, 0.4];
 
 export class Build {   // collects meshes and the solid parts [x0, y0, x1, y1, z0, z1, blocksCats]
-  constructor() { this.group = new THREE.Group(); this.parts = []; this.size = null; this.lamp = null; this.top = false; this.wall = false; this.perch = []; }
+  constructor() { this.group = new THREE.Group(); this.parts = []; this.size = null; this.lamp = null; this.up = false; this.top = false; this.wall = false; this.perch = []; }
   mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, z, -y); this.group.add(m); return m; }
   solid(x0, y0, z0, x1, y1, z1) { this.parts.push([x0, y0, x1, y1, z0, z1, z0 < 0.3 ? 1 : 0]); }
   box(x0, y0, z0, x1, y1, z1, mat, { r = 0.004, solid = true, puff = null, folds = 0, along = null, fine = true } = {}) {
@@ -325,6 +325,23 @@ export function woodSofa(b, hex, { w, d = 0.82, seats = 2, timber = '#6b4832' })
     const a = x0 + 0.06 + i * each, s = b.box(a + 0.003, y0 - 0.005, 0.29, a + each - 0.003, y1 - 0.2, 0.43, f, { r: 0.045, puff: [0.002, 0.01, 0.022] }); piping(s, each - 0.006, 0.14, d - 0.195, 0.045, f);
     const c = b.box(a + 0.008, y1 - 0.27, 0.41, a + each - 0.008, y1 - 0.12, 0.84, f, { r: 0.055, puff: [0.003, 0.025, 0.01] }); c.rotation.x = -0.2; piping(c, each - 0.016, 0.43, 0.15, 0.055, f, 'front');
   }
+}
+export function loungeCorner(b, hex, { a = 2.25, c = 1.62, d = 0.78, right = false, timber = '#9b6a43' } = {}) {   // a low L of acacia boxes with loose cushions; the corner is at the back left (or right)
+  const f = fabric(hex), m = wood(timber), o = right ? -1 : 1, x0 = -a / 2, x1 = a / 2, y1 = c / 2, y0 = -c / 2, Y = y1 - d, X = x0 + d, s = 0.3, back = 0.17;
+  const bx = (p, q, z0, r, t, z1, mat, opt) => (right ? b.box(-r, q, z0, -p, t, z1, mat, opt) : b.box(p, q, z0, r, t, z1, mat, opt));   // drawn for the left corner, mirrored for the right
+  for (const [p, q, r, t] of [[x0, Y, x1, y1], [x0, y0, X, Y]]) {   // the frames: slats on a dark gap, like NÄMMARÖ
+    bx(p + 0.01, q + 0.01, 0.015, r - 0.01, t - 0.01, s - 0.03, plain('#3a2c22', 0.9), { solid: false });
+    for (let z = 0.03; z < s - 0.02; z += 0.054) bx(p, q, z, r, t, z + 0.044, m, { r: 0.006, solid: false });
+    if (right) b.solid(-r, q, 0, -p, t, s); else b.solid(p, q, 0, r, t, s);
+  }
+  const seat = (p, q, r, t) => { const k = bx(p + 0.004, q + 0.004, s, r - 0.004, t - 0.004, s + 0.12, f, { r: 0.04, puff: [0.003, 0.008, 0.02] }); piping(k, r - p - 0.008, 0.12, t - q - 0.008, 0.04, f); };
+  const n = Math.max(1, Math.round((a - d) / 0.75)), e = (a - d) / n;
+  seat(x0, Y, X, y1 - back); for (let i = 0; i < n; i++) seat(X + i * e, Y, X + (i + 1) * e, y1 - back);
+  const k = Math.max(1, Math.round((Y - y0) / 0.75)), g = (Y - y0) / k; for (let i = 0; i < k; i++) seat(x0 + back, y0 + i * g, X, y0 + (i + 1) * g);
+  for (let i = 0; i <= n; i++) { const p = i ? X + (i - 1) * e : x0 + back, r = i ? p + e : X, q = bx(p + 0.01, y1 - back - 0.02, s + 0.1, r - 0.01, y1 - 0.01, s + 0.56, f, { r: 0.06, puff: [0.004, 0.03, 0.012] }); q.rotation.x = -0.12; }
+  for (let i = 0; i < k; i++) { const q = bx(x0 + 0.01, y0 + i * g + 0.01, s + 0.1, x0 + back + 0.02, y0 + (i + 1) * g - 0.01, s + 0.56, f, { r: 0.06, puff: [0.03, 0.004, 0.012] }); q.rotation.z = 0.12 * o; }
+  cushion(b, o * (x0 + d - 0.12), y1 - back - 0.16, s + 0.12, '#929c83', 0.6 * o, { w: 0.42 }); cushion(b, o * (x0 + d + 0.42), y1 - back - 0.14, s + 0.12, '#a9634a', 0.15 * o, { w: 0.4 });
+  b.perch.push([o * (x1 - 0.4), Y + 0.3, s + 0.12, -90, ['sleep', 'sit']]);
 }
 export function pouf(b, hex) { b.lathe([[0, 0], [0.2, 0], [0.24, 0.03], [0.262, 0.12], [0.265, 0.2], [0.262, 0.29], [0.235, 0.375], [0.19, 0.4], [0, 0.415]], fabric(hex), 0, 0, { crease: 1.5 }); }
 
@@ -574,8 +591,36 @@ const GLOBE = (b, x, y, z, r) => { const g = new THREE.SphereGeometry(r, 48, 40)
 export function lampTable(b, hex, kind) {   // stands on a cabinet, a desk or a bedside table
   b.top = true;
   if (kind === 'paper') { const m = wood(hex); b.lathe([[0, 0], [0.07, 0], [0.072, 0.012], [0.06, 0.018], [0, 0.018]], m, 0, 0, { along: 0 }); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.bar([[Math.cos(a) * 0.055, Math.sin(a) * 0.055, 0.015], [Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0.11]], 0.0055, m); } GLOBE(b, 0, 0, 0.2, 0.115); b.solid(-0.1, -0.1, 0, 0.1, 0.1, 0.31); }
+  else if (kind === 'clamp') {   // the user's lamp (photo, 2026-12-17): a spring-arm clamp lamp like the TERTIAL, clamped at the back of the desk, its shade turned up
+    const m = metal(hex), dark = plain('#1c1c1e', 0.6); b.up = true; b.box(-0.025, 0.03, -0.03, 0.025, 0.08, 0.025, m, { solid: false });
+    for (const s of [-1, 1]) { b.rod([s * 0.008, 0.06, 0.02], [s * 0.008, 0.03, 0.42], 0.004, m); b.rod([s * 0.008, 0.03, 0.42], [s * 0.008, -0.15, 0.31], 0.004, m); }
+    for (const [a, c] of [[[0.015, 0.055, 0.06], [0.015, 0.04, 0.3]], [[0.015, 0.0, 0.41], [0.015, -0.11, 0.34]]]) b.rod(a, c, 0.0018, plain('#b9b4aa', 0.4));   // the springs
+    b.cyl(0, -0.16, 0.26, 0.32, 0.032, m, { solid: false }); b.mesh(new THREE.TorusGeometry(0.012, 0.003, 6, 16), dark, 0, -0.16, 0.25);
+    b.lathe([[0.03, 0.315], [0.05, 0.34], [0.072, 0.38], [0.083, 0.43], [0.085, 0.445]], m, 0, -0.16, { solid: false, crease: 1 }); b.mesh(new THREE.CircleGeometry(0.07, 24).rotateX(-Math.PI / 2), glow('#fff3dd', 0.3, 3), 0, -0.16, 0.425);
+    b.solid(-0.04, -0.02, 0, 0.04, 0.09, 0.45); b.lamp = [0, -0.16, 0.42];   // only the clamp and the arm: the shade may hang over a speaker
+  }
   else if (kind === 'desk') { const m = metal(hex); b.lathe([[0, 0], [0.085, 0], [0.087, 0.008], [0.08, 0.016], [0, 0.017]], m); b.bar([[0, 0.05, 0.015], [0, 0.07, 0.3], [0, 0.02, 0.4], [0, -0.12, 0.42]], 0.0065, m); b.lathe([[0.075, 0.355], [0.07, 0.385], [0.035, 0.425], [0, 0.43]], m, 0, -0.14, { solid: false, crease: 1 }); b.mesh(new THREE.SphereGeometry(0.026, 14, 10), glow('#fff3dd', 0.4, 3), 0, -0.14, 0.375); b.lamp = [0, -0.14, 0.36]; }
   else { b.lathe([[0, 0], [0.055, 0], [0.085, 0.02], [0.112, 0.075], [0.1, 0.135], [0.05, 0.18], [0.022, 0.2], [0.018, 0.22], [0, 0.22]], ceramic(hex), 0, 0, { crease: 1.2 }); b.cyl(0, 0, 0.21, 0.27, 0.009, metal('#8d7448'), { solid: false }); shade(b, 0, 0, 0.235, 0.42, 0.15, 0.11, '#eadfc8'); }
+}
+export function lampUplight(b, hex) {   // like the TÅGARP: a 180 cm pole on a 21 cm foot, and a white bowl of 24 cm that throws all light up
+  const m = metal(hex); b.up = true;
+  b.lathe([[0, 0], [0.105, 0], [0.106, 0.01], [0.095, 0.018], [0.02, 0.024], [0, 0.024]], m, 0, 0, { along: 0 }); b.cyl(0, 0, 0.02, 1.71, 0.0095, m, { solid: false });
+  b.lathe([[0.012, 1.7], [0.05, 1.712], [0.094, 1.745], [0.118, 1.79], [0.12, 1.8]], glow('#f3f0e8', 0.08, 0.7), 0, 0, { solid: false, crease: 1 });
+  b.mesh(new THREE.CircleGeometry(0.1, 32).rotateX(-Math.PI / 2), glow('#fff3dd', 0.3, 3.2), 0, 0, 1.78);   // the lit inside, seen from the bookcase or the stairs
+  b.solid(-0.11, -0.11, 0, 0.11, 0.11, 1.8); b.lamp = [0, 0, 1.78];
+}
+let perforated = null;
+export function lampNymo(b) {   // NYMÖ shade (black perforated metal, brass inside, Ø 44 cm) on a SKAFTET brass foot: 163 cm high, foot Ø 29 cm
+  const brass = std({ color: '#b8935a', roughness: 0.3, metalness: 0.85 }), z0 = 1.31, z1 = 1.63;
+  perforated ||= canvasTexture(128, 128, (g, W, H) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.arc((i + 0.5 + (j % 2) * 0.5) * W / 4 % W, (j + 0.5) * H / 4, W / 22, 0, 7); g.fill(); } }, false);
+  const holes = perforated.clone(); holes.repeat.set(18, 5); holes.needsUpdate = true;
+  b.lathe([[0, 0], [0.145, 0], [0.146, 0.012], [0.13, 0.024], [0.02, 0.03], [0, 0.03]], brass, 0, 0, { along: 0 }); b.cyl(0, 0, 0.03, z0 + 0.06, 0.011, brass, { solid: false });
+  const geo = new THREE.CylinderGeometry(0.19, 0.22, z1 - z0, 64, 1, true);
+  b.mesh(geo, std({ color: '#1d1d1f', roughness: 0.5, metalness: 0.4, alphaMap: holes, alphaTest: 0.5, side: THREE.FrontSide }), 0, 0, (z0 + z1) / 2);
+  b.mesh(geo.clone(), glow('#b8935a', 0.05, 0.9, { roughness: 0.35, metalness: 0.7, alphaMap: holes, alphaTest: 0.5, side: THREE.BackSide }), 0, 0, (z0 + z1) / 2);
+  for (const [r, z] of [[0.22, z0], [0.19, z1]]) { const t = b.mesh(new THREE.TorusGeometry(r, 0.004, 6, 64), plain('#1d1d1f', 0.5), 0, 0, z); t.rotation.x = Math.PI / 2; }
+  b.mesh(new THREE.SphereGeometry(0.035, 16, 12), glow('#fff3dd', 0.4, 3), 0, 0, z0 + 0.1);
+  b.solid(-0.15, -0.15, 0, 0.15, 0.15, z0); b.solid(-0.21, -0.21, z0, 0.21, 0.21, z1); b.lamp = [0, 0, z0 + 0.1];
 }
 export function pendantBamboo(b, hex, { over = 0.75 } = {}) {   // three woven bamboo rings, 50 cm wide and 54 cm high, like the SINNERLIG lamp
   const z = over + 0.7, m = std({ color: hex, roughness: 0.8, map: tex('bamboo'), alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ff9c45', emissiveIntensity: 0.05, userData: { glow: [0.05, 0.55] } }), k = plain('#1c1c1e', 0.5);
@@ -601,9 +646,9 @@ export function deskAlex(b, hex, { w = 2.2, d = 0.8 } = {}) {   // a white drawe
   for (const y of [y0 + 0.07, d / 2 - 0.07]) { b.cyl(-w / 2 + 0.08, y, 0.012, 0.7, 0.02, white); b.cyl(-w / 2 + 0.08, y, 0, 0.014, 0.022, dark, { solid: false }); b.cyl(-w / 2 + 0.08, y, 0.69, 0.7, 0.045, white, { solid: false }); }
   // a 34-inch and a 25-inch screen on one arm with two branches, and a keyboard and a mouse on a felt mat
   const k = plain('#1a1a1d', 0.55), arm = metal('#1f1f22'), px = -0.3, py = y0 + d - 0.05, zc = h + 0.385;
-  screen(b, 0, py - 0.085, zc, 0.81, 0.35, 1.5, 0, [0.3, 1]); screen(b, -0.685, py - 0.265, zc, 0.56, 0.325, 0, 0.44, [0, 0.4]);
+  screen(b, 0, py - 0.085, zc, 0.81, 0.35, 1.5, 0, [0.3, 1]); screen(b, -0.66, py - 0.33, zc, 0.56, 0.325, 0, 0.8, [0, 0.4]);   // turned well towards the chair (user, 2026-12-17): a speaker stands behind its left end
   b.box(px - 0.05, py - 0.05, h, px + 0.05, py + 0.045, h + 0.012, arm, { solid: false }); b.cyl(px, py, h, h + 0.44, 0.0175, arm, { solid: false });
-  for (const [z, e, c] of [[zc + 0.005, [-0.13, py + 0.012], [0, py - 0.055]], [zc - 0.045, [-0.5, py - 0.02], [-0.672, py - 0.225]]]) {
+  for (const [z, e, c] of [[zc + 0.005, [-0.13, py + 0.012], [0, py - 0.055]], [zc - 0.045, [-0.5, py - 0.02], [-0.63, py - 0.29]]]) {
     b.cyl(px, py, z - 0.02, z + 0.02, 0.027, arm, { solid: false }); b.cyl(e[0], e[1], z - 0.022, z + 0.022, 0.021, arm, { solid: false }); b.bar([[px, py, z], [...e, z]], 0.0145, arm, { flat: 1.25 }); b.bar([[...e, z], [...c, zc]], 0.013, arm, { flat: 1.25 });
   }
   b.box(-0.45, y0 + 0.03, h, 0.45, y0 + 0.36, h + 0.003, cloth('#7f7f7c', 'weave'), { r: 0.001, solid: false });
@@ -619,6 +664,38 @@ function screen(b, x, y, z, w, h, R, turn, [u0, u1]) {   // R = the radius of a 
   const body = b.mesh(bend(new THREE.BoxGeometry(w, h, 0.022, 24, 1, 1)), plain('#18181a', 0.5), x, y, z), pic = new THREE.PlaneGeometry(w - 0.012, h - 0.02, 24, 1), uv = pic.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setX(i, mix(u0, u1, uv.getX(i))); pic.translate(0, 0.004, 0.0122);
   const m = std({ color: '#08080a', roughness: 0.3, envMapIntensity: 0.35, emissive: '#ffffff', emissiveMap: dusk, emissiveIntensity: 0.8, userData: { glow: [0.8, 0.6] } }), face = b.mesh(bend(pic), m, x, y, z); body.rotation.y = face.rotation.y = turn;
+}
+export function speaker(b) {   // a bookshelf speaker like the user's Polks: walnut sides, a black front with a tweeter over a woofer; 18 x 23 cm, 29 cm high
+  b.top = true; const w = 0.18, d = 0.23, h = 0.29, dark = plain('#141416', 0.7), cone = plain('#2a2a2d', 0.45);
+  b.box(-w / 2, -d / 2 + 0.012, 0, w / 2, d / 2, h, wood('#6b4630', true), { r: 0.006 }); b.box(-w / 2 + 0.004, -d / 2, 0.004, w / 2 - 0.004, -d / 2 + 0.014, h - 0.004, dark, { r: 0.004, solid: false });
+  for (const [z, r] of [[h - 0.065, 0.032], [0.1, 0.068]]) { const t = b.mesh(new THREE.TorusGeometry(r - 0.006, 0.006, 8, 40), dark, 0, -d / 2 - 0.001, z); b.mesh(new THREE.CircleGeometry(r - 0.008, 40), cone, 0, -d / 2 - 0.0015, z).rotation.y = Math.PI; void t; }
+}
+const PLATES = {   // the user's two Displates (metal prints, 32 x 45 cm), drawn here from their photo
+  sun: (g, W, H) => {
+    g.fillStyle = '#efe4cf'; g.fillRect(0, 0, W, H); g.fillStyle = '#c8322b'; g.beginPath(); g.arc(W * 0.56, H * 0.4, W * 0.3, 0, 7); g.fill();
+    g.strokeStyle = '#2a1d19'; g.lineCap = 'round';
+    const limb = (x, y, a, l, wd, n) => { if (n < 0 || l < 8) return; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + X) / 2 + l * 0.12, (y + Y) / 2 - l * 0.08, X, Y); g.stroke();
+      if (n < 3) for (let k = 0; k < 7; k++) { g.fillStyle = k % 3 ? '#f2b7c0' : '#e88f9e'; g.beginPath(); g.arc(X + Math.sin(k * 2.1 + n) * l * 0.35, Y + Math.cos(k * 1.7 + n) * l * 0.3, W * 0.016, 0, 7); g.fill(); }
+      limb(X, Y, a - 0.45, l * 0.72, wd * 0.62, n - 1); limb(X, Y, a + 0.38, l * 0.66, wd * 0.6, n - 1); };
+    limb(-W * 0.05, H * 0.95, -0.95, H * 0.3, W * 0.05, 5);
+  },
+  mountains: (g, W, H) => {
+    const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#0f3b40'); q.addColorStop(0.5, '#1f6a68'); q.addColorStop(0.62, '#d9a441'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#f1c766'; g.beginPath(); g.arc(W * 0.5, H * 0.6, W * 0.17, 0, 7); g.fill();
+    ['#2e7d77', '#1d5754', '#123a3a', '#0b0f10'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) { const t = x / W; g.lineTo(x, H * (0.52 + i * 0.12) - H * (0.16 - i * 0.025) * Math.abs(Math.sin(t * (2.2 + i * 0.9) + i * 1.3)) ** (1.4 - i * 0.2)); } g.lineTo(W, H); g.fill();
+      if (i < 2) { g.strokeStyle = '#d9a441'; g.lineWidth = 2; g.globalAlpha = 0.5; g.stroke(); g.globalAlpha = 1; } });
+  },
+};
+const plates = {};
+export function displates(b) {   // the pair, one above the other: a narrow wall takes them better than side by side; the wall is at y = 0
+  b.wall = true; const w = 0.32, h = 0.45, gap = 0.06;
+  ['sun', 'mountains'].forEach((k, i) => {
+    plates[k] ||= canvasTexture(448, 630, PLATES[k]); const z = i * (h + gap);
+    b.box(-w / 2 + 0.03, -0.012, z + 0.05, w / 2 - 0.03, 0, z + h - 0.05, plain('#1a1a1a'), { solid: false });   // the magnet mount
+    b.box(-w / 2, -0.016, z, w / 2, -0.012, z + h, plain('#202022', 0.4), { r: 0.001, solid: false });
+    b.mesh(new THREE.PlaneGeometry(w - 0.002, h - 0.002), std({ map: plates[k], roughness: 0.35, metalness: 0.25 }), 0, -0.0165, z + h / 2);
+  });
+  b.solid(-w / 2, -0.02, 0, w / 2, 0, 2 * h + gap);
 }
 export function pcTower(b, hex) {   // a Lian Li Lancool 216: 23.5 cm wide, 48 cm deep, 49 cm high. Glass on the left side, two 16 cm fans behind a mesh front
   b.top = true; const w = 0.235, d = 0.481, h = 0.492, X = w / 2, Y = d / 2, m = std({ color: hex, roughness: 0.55, metalness: 0.2 }), dark = plain('#101013', 0.8), P = { emissive: '#b795ff' }, light = glow('#4a3d80', 2.2, 2.2, P), o = { solid: false, r: 0.003 };

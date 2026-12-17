@@ -4,7 +4,7 @@
 import numpy as np
 from PIL import Image
 
-SPOTS = [(62, 188, 246, 252), (265, 354, 247, 254)]   # rows and columns of the light map (704 x 704): bedroom, study
+SPOTS = [(62, 188, 246, 252), (267, 352, 249, 254)]   # rows and columns of the light map (704 x 704): bedroom, study (bake of 2026-12-17)
 for name in ['lightmaps/oak_floor.jpg', 'lightmaps/evening/oak_floor.jpg', 'lightmaps/white/oak_floor.jpg']:
     a = np.array(Image.open(name).convert('RGB')).astype(float)
     for r0, r1, c0, c1 in SPOTS:
