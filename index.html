@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css?v=9">
+<link rel="stylesheet" href="ui.css?v=10">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
@@ -118,7 +118,7 @@
 
 <script type="importmap">
 { "imports": {
-    "./avatar.js": "./avatar.js?v=9", "./catalog.js": "./catalog.js?v=9", "./cats.js": "./cats.js?v=9", "./furniture.js": "./furniture.js?v=9", "./light.js": "./light.js?v=9", "./stock.js": "./stock.js?v=9", "./studio.js": "./studio.js?v=9", "./ui.js": "./ui.js?v=9", "./views.js": "./views.js?v=9",
+    "./avatar.js": "./avatar.js?v=10", "./catalog.js": "./catalog.js?v=10", "./cats.js": "./cats.js?v=10", "./furniture.js": "./furniture.js?v=10", "./light.js": "./light.js?v=10", "./stock.js": "./stock.js?v=10", "./studio.js": "./studio.js?v=10", "./ui.js": "./ui.js?v=10", "./views.js": "./views.js?v=10",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -166,6 +166,10 @@ const FLOOR_OPTS = {   // the wood floor in the living room, bedroom, study and 
   pvc_oak:    { name: 'Greige oak PVC · long planks', color: '#9c8775' },   // the user's example (vloer1)
   pvc_light:  { name: 'Light oak PVC · long planks', color: '#b8a185' },
   pvc_greyed: { name: 'Grey-washed oak PVC · long planks', color: '#91877d' },
+  // the user's shortlist (2026-12-22); colours measured on product photos, so approximate
+  core_beige: { name: 'Stile Core beige · 23.6 × 153 cm', color: '#b79b7b' },
+  vtwonen_warm_natural: { name: 'Stile vtwonen warm natural · 30.5 × 152.5 cm', color: '#aa9579' },
+  core_donker: { name: 'Stile Core donker · 23.6 × 153 cm', color: '#a28059' },
 };
 const FLOOR_KEY = 'home-studio-floor-v2';   // v2: the PVC floors (2026-10-16) replaced the oak/tile set
 const WALL_OPTS = {   // the bathroom walls outside the shower (apartment.json "bath_walls": an image per tile and size);
@@ -1864,7 +1868,8 @@ function setFloor(key) {
   $('floor-name').textContent = FLOOR_OPTS[key].name;
   try { localStorage.setItem(FLOOR_KEY, key); } catch (_) {}
   hooks.painted?.();
-  swapTexture(meta.floors[key], floorMats, floorCache, key);
+  const [w, d] = meta.floor_sizes?.[key] || [3, 1];   // metres of floor in one image; the model's own is 3 x 1
+  swapTexture(meta.floors[key], floorMats, floorCache, key, new THREE.Vector2(3 / w, 1 / d));
   updateFinishSum();
 }
 

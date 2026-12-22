@@ -187,3 +187,11 @@ laptop on battery gives about half (25-30), for the old and the new version. So 
 - Not tested: a real phone, a browser other than Chrome, own photos, own 3D files, the backup file.
 - The view outside is a model with public map data, not a photo.
 - Room sizes come from the floor plan, not from a measurement.
+
+## The PVC shortlist (2026-12-22)
+
+Finishes > Wood floor has three more floors: Stile Core beige, vtwonen warm natural (wide planks) and Core donker. The default floor did not change.
+- `floor_sizes` in `apartment.json`: the metres of floor in one image (along and across the planks). A floor without a size is 3 x 1 m.
+- The colours come from product photos, so they are approximate. The user decides with real samples in the flat.
+- The light maps hold light only, so a new floor needs no bake. The light that the floor reflects onto the walls stays that of the default floor.
+- `FLOOR_PLANKS` in the Blender script makes the images again at the next export.
