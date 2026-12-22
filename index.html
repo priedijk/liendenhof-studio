@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap">
-<link rel="stylesheet" href="ui.css?v=10">
+<link rel="stylesheet" href="ui.css?v=11">
 
 <div class="app" id="app">
 <main class="stage" id="stage">
@@ -118,7 +118,7 @@
 
 <script type="importmap">
 { "imports": {
-    "./avatar.js": "./avatar.js?v=10", "./catalog.js": "./catalog.js?v=10", "./cats.js": "./cats.js?v=10", "./furniture.js": "./furniture.js?v=10", "./light.js": "./light.js?v=10", "./stock.js": "./stock.js?v=10", "./studio.js": "./studio.js?v=10", "./ui.js": "./ui.js?v=10", "./views.js": "./views.js?v=10",
+    "./avatar.js": "./avatar.js?v=11", "./catalog.js": "./catalog.js?v=11", "./cats.js": "./cats.js?v=11", "./furniture.js": "./furniture.js?v=11", "./light.js": "./light.js?v=11", "./stock.js": "./stock.js?v=11", "./studio.js": "./studio.js?v=11", "./ui.js": "./ui.js?v=11", "./views.js": "./views.js?v=11",
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
@@ -162,16 +162,14 @@ const TILES = {   // shower + toilet tiles: Ceramic Connection Rio, 6 x 25 cm gl
   rio_blue:      { name: 'Rio Blue',      note: 'light blue-grey',   color: '#71919c' },
   rio_clay:      { name: 'Rio Clay',      note: 'terracotta',  color: '#ad5930' },
 };
-const FLOOR_OPTS = {   // the wood floor in the living room, bedroom, study and hall (apartment.json "floors")
-  pvc_oak:    { name: 'Greige oak PVC · long planks', color: '#9c8775' },   // the user's example (vloer1)
-  pvc_light:  { name: 'Light oak PVC · long planks', color: '#b8a185' },
-  pvc_greyed: { name: 'Grey-washed oak PVC · long planks', color: '#91877d' },
-  // the user's shortlist (2026-12-22); colours measured on product photos, so approximate
+const FLOOR_OPTS = {   // the wood floor in the living room, bedroom, study and hall (apartment.json "floors"): the user's PVC
+  // shortlist (2026-12-22). Colour and light-dark spread are measured on product photos, so approximate
   core_beige: { name: 'Stile Core beige · 23.6 × 153 cm', color: '#b79b7b' },
   vtwonen_warm_natural: { name: 'Stile vtwonen warm natural · 30.5 × 152.5 cm', color: '#aa9579' },
+  harbor_warm: { name: 'Stile Harbor warm · 23.8 × 152 cm', color: '#a38969' },
   core_donker: { name: 'Stile Core donker · 23.6 × 153 cm', color: '#a28059' },
 };
-const FLOOR_KEY = 'home-studio-floor-v2';   // v2: the PVC floors (2026-10-16) replaced the oak/tile set
+const FLOOR_KEY = 'home-studio-floor-v3';   // v3 (2026-12-22): only the shortlist, everyone starts at Core beige
 const WALL_OPTS = {   // the bathroom walls outside the shower (apartment.json "bath_walls": an image per tile and size);
   // the bathroom and toilet floors are the same 60 x 60 tile or Bremen Ivoor 60 x 120 (the model's own: Babilon bone)
   // ("bath_floors"). All colours are measured against the Petra Bone sample (2026-10-24): Babilon bone beside it in the
@@ -650,6 +648,7 @@ async function boot() {
     if (baked) { const eyes = [P3(8.1, 7.4, 1.5), P3(4.7, 6.5, 1.4), P3(1.75, 5.6, 1.4)]; makeSurfaces(meta.walls, staticCatCols, bounds(), [[6.243, 2.177, 10.273, 10.287], [3.2, 4.14, 6.02, 8.52], [0.22, 3.25, 3.043, 7.62]], eyes); roomLight = makeRoomLight(scene, renderer, eyes, { hide: () => [...movables.map((m) => m.node), views.avatar.root], outside: outsideMats }); freshLight(); hooks.freshLight = freshLight; }
     $('load-msg').textContent = 'Preparing the light…'; await renderer.compileAsync(scene, camera).catch(() => {}); views.warm();
     pixels.measure(() => renderer.render(scene, camera)); resize();
+    for (let i = 0; i < 80 && floorMats.length && !Object.values(floorCache).includes(floorMats[0].map); i++) await new Promise((r) => setTimeout(r, 100));   // the floor's image, so the model's own floor never shows first
     $('loader').hidden = true;
     requestAnimationFrame(loop);
   } catch (err) {
@@ -1848,8 +1847,7 @@ const floorCache = {};
 function buildFloorUI() {
   const box = $('floor-chips');
   if (!meta.floors || !floorMats.length) return;
-  const def = meta.floor_default || 'pvc_oak';
-  floorCache[def] = floorMats[0].map;   // the exported texture is the default floor
+  const def = meta.floor_default || 'core_beige';
   for (const [key, f] of Object.entries(FLOOR_OPTS)) {
     if (!meta.floors[key]) continue;
     const b = chipButton(f.name, '');
@@ -1864,6 +1862,7 @@ function buildFloorUI() {
   setFloor(meta.floors[saved] && FLOOR_OPTS[saved] ? saved : def);
 }
 function setFloor(key) {
+  if (!meta.floors[key] || !FLOOR_OPTS[key]) key = meta.floor_default;   // a floor that is gone (an older saved version)
   document.querySelectorAll('#floor-chips button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.floor === key));
   $('floor-name').textContent = FLOOR_OPTS[key].name;
   try { localStorage.setItem(FLOOR_KEY, key); } catch (_) {}

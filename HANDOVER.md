@@ -190,8 +190,10 @@ laptop on battery gives about half (25-30), for the old and the new version. So 
 
 ## The PVC shortlist (2026-12-22)
 
-Finishes > Wood floor has three more floors: Stile Core beige, vtwonen warm natural (wide planks) and Core donker. The default floor did not change.
-- `floor_sizes` in `apartment.json`: the metres of floor in one image (along and across the planks). A floor without a size is 3 x 1 m.
-- The colours come from product photos, so they are approximate. The user decides with real samples in the flat.
-- The light maps hold light only, so a new floor needs no bake. The light that the floor reflects onto the walls stays that of the default floor.
+Finishes > Wood floor has only the user's four floors: Stile Core beige (default), vtwonen warm natural, Harbor warm and Core donker. The old floors without a name are gone.
+
+- `floor_sizes` in `apartment.json`: the metres of floor in one image (along and across the planks).
+- Each floor has its own plank size, colour and light-dark variation, measured on product photos, so approximate. The grain is a drawing, not the real print. The user decides with real samples in the flat.
+- A style or an old saved version with a floor that is gone gets the default (`setFloor`). `FLOOR_KEY` is v3, so everyone starts at Core beige.
+- The light maps hold light only, so a new floor needs no bake. The light that the floor reflects onto the walls is still that of the old, darker floor until the next bake.
 - `FLOOR_PLANKS` in the Blender script makes the images again at the next export.

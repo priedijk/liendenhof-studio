@@ -86,7 +86,7 @@ The cats jump at most 70 cm up and about 1 m to the side. The panel says when th
 
 ## Publish a change
 
-Raise the number in `?v=10` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
+Raise the number in `?v=11` in `index.html` (the import map and `ui.css`). Without that, a browser can mix old and new files for 10 minutes.
 
 ## A new model from Blender
 
