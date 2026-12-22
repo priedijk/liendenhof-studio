@@ -193,7 +193,7 @@ laptop on battery gives about half (25-30), for the old and the new version. So 
 Finishes > Wood floor has only the user's four floors: Stile Core beige (default), vtwonen warm natural, Harbor warm and Core donker. The old floors without a name are gone.
 
 - `floor_sizes` in `apartment.json`: the metres of floor in one image (along and across the planks).
-- Each floor has its own plank size, colour and light-dark variation, measured on product photos, so approximate. The grain is a drawing, not the real print. The user decides with real samples in the flat.
+- Core beige follows real photos of a laid floor (user, 2026-12-22): less yellow and about 1.5 x the variation of the product photo. The other three have the colour of the product photo and its variation x 1.5 (an assumption), so approximate. The grain is a drawing, not the real print. The user decides with real samples in the flat.
 - A style or an old saved version with a floor that is gone gets the default (`setFloor`). `FLOOR_KEY` is v3, so everyone starts at Core beige.
 - The light maps hold light only, so a new floor needs no bake. The light that the floor reflects onto the walls is still that of the old, darker floor until the next bake.
 - `FLOOR_PLANKS` in the Blender script makes the images again at the next export.
